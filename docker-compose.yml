@@ -1,0 +1,38 @@
+# 一行指令啟動整套（資料庫 + 機器人）：  docker compose up -d --build
+# 事前準備：複製 api/.env.example 成 api/.env 並填好；複製 .env.example 成 .env 設定 DB_PASSWORD
+services:
+  db:
+    # 內建 pgvector 的 PostgreSQL 16（教材的語意向量用 pgvector 存、用資料庫找最相似的段落）。
+    # ⚠️ 如果你之前已經用 postgres:16-alpine 建過資料（pgdata 磁碟區），不要直接換映像檔：
+    #    alpine 與 Debian 的排序規則不同，舊資料的索引可能出問題。要換請先 pg_dump 備份，
+    #    再 docker compose down -v 刪掉磁碟區、重新建立並匯入備份。全新的環境不用管。
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: faq
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?請在專案根目錄的 .env 設定 DB_PASSWORD}
+      POSTGRES_DB: faq_bot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faq -d faq_bot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # 刻意不開放埠號到主機：資料庫只讓同一個 compose 裡的 app 連得到
+
+  app:
+    build: ./api
+    restart: unless-stopped
+    env_file: ./api/.env
+    environment:
+      # 覆蓋 api/.env 裡的 DATABASE_URL，指到上面的 db 服務
+      DATABASE_URL: postgresql://faq:${DB_PASSWORD}@db:5432/faq_bot
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "7777:7777"
+
+volumes:
+  pgdata:

@@ -1,6 +1,6 @@
 import json
 
-from app.models.faq import Chat, ChatFaq, ChatKeyword, Faq, Keyword
+from app.models.faq import Chat, ChatFaq, ChatKeyword, Faq, Keyword, Member
 
 from .conftest import sign
 
@@ -19,7 +19,7 @@ def faq_id_of(db, question):
 
 
 def new_faq(**kw):
-    data = {"category": "測試", "question": "Q?", "answer": "A", "course_codes": ["DB"]}
+    data = {"question": "Q?", "answer": "A", "course_codes": ["DB"]}
     data.update(kw)
     return data
 
@@ -73,7 +73,9 @@ def test_answer_by_multiple_keywords(client, sent):
 def test_answer_writes_chat_keyword_and_chat_faq(client, sent, db):
     post_message(client, "作業怎麼繳交", user="Uabc")
     chat = db.query(Chat).one()
-    assert chat.line_user_id == "Uabc" and chat.question_text == "作業怎麼繳交"
+    member = db.query(Member).one()
+    assert member.line_user_id == "Uabc" and chat.member_id == member.member_id
+    assert chat.question_text == "作業怎麼繳交" and "作業要怎麼繳交？" in chat.answer_text
 
     words = {w for (w,) in db.query(Keyword.word).join(ChatKeyword).filter(ChatKeyword.chat_id == chat.chat_id)}
     assert words == {"作業", "繳交"}
@@ -181,7 +183,7 @@ def test_faq_crud(client):
     assert r.status_code == 201
     body = r.json()
     fid = body["faq_id"]
-    assert body["category"] == "測試" and body["is_active"] is True
+    assert "category" not in body and body["is_active"] is True and body["has_embedding"] is False
     assert [c["code"] for c in body["courses"]] == ["DB", "WEB"]
     assert body["keywords"] == [{"word": "unittest", "weight": 4}, {"word": "測試", "weight": 3}]
 
@@ -220,3 +222,75 @@ def test_delete_faq_cascades_chat_faq(client, sent, db):
     assert client.delete(f"/api/faqs/{fid}").status_code == 204
     assert db.query(ChatFaq).count() == 0
     assert db.query(Chat).count() == 1  # 提問紀錄本身保留
+
+
+# ---------------- LINE 載入動畫（輸入中…） ----------------
+
+import asyncio
+
+import httpx
+
+from app.services import line as line_service
+
+
+def test_show_loading_posts_rounded_seconds(monkeypatch):
+    monkeypatch.setenv("LINE_CHANNEL_ACCESS_TOKEN", "tok")
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, json=None, headers=None):
+            seen.update(url=url, json=json, headers=headers)
+            return httpx.Response(200, json={})
+
+    monkeypatch.setattr(line_service.httpx, "AsyncClient", FakeClient)
+    asyncio.run(line_service.show_loading("U123", 12))
+    assert seen["url"].endswith("/chat/loading/start")
+    assert seen["json"] == {"chatId": "U123", "loadingSeconds": 10}
+    assert seen["headers"]["Authorization"] == "Bearer tok"
+
+
+def test_show_loading_skips_when_off_or_no_user(monkeypatch):
+    monkeypatch.setenv("LINE_CHANNEL_ACCESS_TOKEN", "tok")
+
+    class Boom:
+        def __init__(self, *a, **k): raise AssertionError("不該呼叫 LINE")
+
+    monkeypatch.setattr(line_service.httpx, "AsyncClient", Boom)
+    asyncio.run(line_service.show_loading("U123", 0))
+    asyncio.run(line_service.show_loading(None, 30))
+
+
+def test_show_loading_swallows_network_errors(monkeypatch):
+    monkeypatch.setenv("LINE_CHANNEL_ACCESS_TOKEN", "tok")
+
+    class Fail:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, *a, **k): raise httpx.ConnectTimeout("x")
+
+    monkeypatch.setattr(line_service.httpx, "AsyncClient", Fail)
+    asyncio.run(line_service.show_loading("U123", 30))  # 不丟例外就算通過
+
+
+def test_webhook_shows_loading_only_in_one_to_one(client, db, sent, monkeypatch):
+    import json as _json
+    calls = []
+
+    async def fake_loading(user_id, seconds):
+        calls.append((user_id, seconds))
+
+    monkeypatch.setattr(line_service, "show_loading", fake_loading)
+
+    def post(source):
+        body = _json.dumps({"events": [{"type": "message", "replyToken": "r", "source": source,
+                                         "message": {"type": "text", "text": "你好"}}]}).encode()
+        return client.post("/api/webhook", content=body, headers={"X-Line-Signature": sign(body)})
+
+    assert post({"type": "user", "userId": "U1"}).status_code == 200
+    assert post({"type": "group", "groupId": "G1", "userId": "U1"}).status_code == 200
+    assert [c[0] for c in calls] == ["U1"]
+    assert len(sent) == 2  # 兩種情況都照常回覆

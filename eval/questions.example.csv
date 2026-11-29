@@ -1,0 +1,17 @@
+question,expected
+什麼是 ASGI？,什麼是 ASGI
+WSGI 跟 ASGI 有什麼差別？,什麼是 ASGI
+為什麼要用 uvicorn？,為什麼選 uvicorn
+uvicorn 要怎麼安裝？,1.3 環境安裝
+瀏覽器顯示 502 或 503 錯誤怎麼辦？,502 / 503
+CSS 和 JS 檔案載入失敗（404）是什麼原因？,載入失敗
+終端機關掉之後 uvicorn 就停了，怎麼辦？,終端機關掉就斷了
+多個學生用同一台電腦要怎麼設定 port？,多個學生同一台電腦
+好的 AI Coding prompt 要包含哪些內容？,一個好 Prompt
+為什麼第一次 commit 之前要先寫 .gitignore？,順序很重要
+IIS 的 ARR Proxy 要在哪裡啟用？,啟用 ARR Proxy
+怎麼批次產生 URL Rewrite 規則？,批次產生規則
+怎麼確認電腦有沒有裝 Node.js 和 Git？,確認環境
+學校餐廳中午幾點開門？,
+期末考是哪一天？考哪些範圍？,
+Django 的 ORM 要怎麼設定資料庫連線？,

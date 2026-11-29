@@ -1,0 +1,40 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  # 預設：SQLite、向量用 Python 計算（需要真的 PostgreSQL 的測試會自動跳過）
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r api/requirements.txt
+      - run: cd api && pytest -q
+
+  # PostgreSQL + pgvector：把 pgvector 的測試（欄位、HNSW 索引、和 Python 引擎的結果對照…）一起跑
+  pytest-pgvector:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:  # 只在這個一次性的測試容器裡用，不是正式資料庫
+          POSTGRES_USER: faqtest
+          POSTGRES_PASSWORD: faqtest
+          POSTGRES_DB: faq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U faqtest -d faq_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://faqtest:faqtest@localhost:5432/faq_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r api/requirements.txt
+      - run: cd api && pytest -q

@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>課程 FAQ 後台</title>
+<style>
+  :root {
+    --bg:#f4f6f8; --card:#ffffff; --text:#14304a; --muted:#5b6b7a; --line:#dde4ea;
+    --accent:#1b6f8f; --accent-soft:#e3f1f6; --ok:#1f8a5b; --ok-soft:#e1f4ea;
+    --warn:#b5532e; --warn-soft:#fbede4; --bad:#b5332e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#0f1b26; --card:#172736; --text:#e6eef4; --muted:#93a6b6; --line:#2a3d4d;
+      --accent:#5cb8d6; --accent-soft:#17384a; --ok:#58c996; --ok-soft:#153a2b;
+      --warn:#f0946b; --warn-soft:#41261a; --bad:#ff8a84;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  header { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  .bar { max-width:1100px; margin:0 auto; padding:12px 16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  h1 { font-size:18px; margin:0; flex:1 1 auto; }
+  .badge { font-size:13px; padding:2px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent); white-space:nowrap; }
+  .badge.ok { background:var(--ok-soft); color:var(--ok); }
+  .badge.warn { background:var(--warn-soft); color:var(--warn); }
+  nav { max-width:1100px; margin:0 auto; padding:0 16px; display:flex; gap:4px; overflow-x:auto; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; padding:10px 14px; cursor:pointer;
+    border-bottom:3px solid transparent; white-space:nowrap; }
+  nav button[aria-selected="true"] { color:var(--accent); border-color:var(--accent); font-weight:700; }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 10px; }
+  .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .stats { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .stat b { display:block; font-size:26px; line-height:1.2; }
+  .stat span { color:var(--muted); font-size:13px; }
+  textarea, input[type=text], input[type=password] { width:100%; font:inherit; padding:10px 12px; color:var(--text);
+    background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  textarea { min-height:84px; resize:vertical; }
+  button.btn { font:inherit; padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent);
+    color:#fff; cursor:pointer; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.btn { color:#0f1b26; } }
+  button.btn.ghost { background:none; color:var(--accent); }
+  button.btn.danger { border-color:var(--bad); color:var(--bad); background:none; }
+  button.btn:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .chip { font:inherit; font-size:14px; padding:4px 12px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card); color:var(--text); cursor:pointer; }
+  .chip:hover { border-color:var(--accent); }
+  .reply { white-space:pre-wrap; background:var(--bg); border-radius:8px; padding:12px; border:1px solid var(--line); }
+  .muted { color:var(--muted); font-size:14px; }
+  .note { font-size:14px; color:var(--warn); background:var(--warn-soft); border-radius:8px; padding:6px 10px; margin-top:8px; }
+  ul.list { list-style:none; margin:0; padding:0; }
+  ul.list li { padding:8px 0; border-top:1px solid var(--line); display:flex; gap:10px; justify-content:space-between; align-items:flex-start; }
+  ul.list li:first-child { border-top:0; }
+  .score { font-variant-numeric:tabular-nums; font-weight:700; white-space:nowrap; }
+  .bar-track { height:6px; background:var(--line); border-radius:3px; margin-top:4px; position:relative; }
+  .bar-fill { height:100%; border-radius:3px; background:var(--accent); }
+  .bar-fill.pass { background:var(--ok); }
+  .tick { position:absolute; top:-3px; width:2px; height:12px; background:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; border-top:0; font-size:13px; }
+  .scroll { overflow-x:auto; }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--text); width:min(620px,94vw); padding:20px; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  label { display:block; margin:10px 0 4px; font-size:14px; color:var(--muted); }
+  .hidden { display:none !important; }
+  #login { max-width:380px; margin:12vh auto; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>課程 FAQ 後台</h1>
+    <span class="badge" id="b-mode">…</span>
+    <span class="badge" id="b-ai">…</span>
+    <a class="badge" id="kb-link" href="#" style="text-decoration:none">知識庫（上傳教材）</a>
+    <a class="badge" id="eval-link" href="#" style="text-decoration:none">實驗（Benchmark）</a>
+    <button class="btn ghost" id="logout" type="button" style="padding:3px 12px;font-size:14px">登出</button>
+  </div>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-tab="ask" aria-selected="true">問問看</button>
+    <button role="tab" data-tab="stats" aria-selected="false">統計</button>
+    <button role="tab" data-tab="faqs" aria-selected="false">FAQ 管理</button>
+    <button role="tab" data-tab="chats" aria-selected="false">對話紀錄</button>
+  </nav>
+</header>
+
+<main>
+  <div id="login" class="card hidden">
+    <h2>請輸入管理 token</h2>
+    <p class="muted" id="login-msg">就是 .env 裡的 ADMIN_TOKEN。</p>
+    <input type="password" id="token" autocomplete="current-password" placeholder="ADMIN_TOKEN">
+    <div class="row" style="margin-top:12px"><button class="btn" id="login-btn" type="button">登入</button></div>
+  </div>
+
+  <!-- 問問看 -->
+  <section id="tab-ask">
+    <div class="card">
+      <h2>問問看（試跑，不會寫入對話紀錄）</h2>
+      <p class="muted">用和 LINE 完全相同的流程回答，並排顯示「關鍵字比對」與「RAG 語意檢索」各自找到什麼。</p>
+      <textarea id="q" placeholder="輸入一個學生可能會問的問題…"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="ask-btn" type="button">送出</button>
+        <span class="muted">試試：</span>
+        <span id="samples" class="row"></span>
+      </div>
+    </div>
+    <div id="ask-result" class="hidden">
+      <div class="card">
+        <h2>機器人會這樣回覆 <span class="badge" id="r-method"></span> <span class="badge" id="r-llm"></span></h2>
+        <div class="reply" id="r-reply"></div>
+        <div id="r-notes"></div>
+      </div>
+      <div class="grid">
+        <div class="card"><h2>關鍵字比對（原本的方法）</h2><ul class="list" id="r-kw"></ul></div>
+        <div class="card"><h2>RAG 語意檢索</h2><p class="muted" id="r-rag-hint"></p><ul class="list" id="r-rag"></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 統計 -->
+  <section id="tab-stats" class="hidden">
+    <div class="stats" id="stats"></div>
+    <div class="grid">
+      <div class="card"><h2 id="top-title">最常被問的 FAQ</h2><ul class="list" id="top"></ul></div>
+      <div class="card"><h2 id="unans-title">沒答出來的問題（下一批該補的 FAQ）</h2><ul class="list" id="unans"></ul></div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="tab-faqs" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">FAQ 管理</h2>
+        <div class="row">
+          <button class="btn ghost" id="reindex" type="button">補算向量</button>
+          <button class="btn ghost" id="reindex-all" type="button">全部重算</button>
+          <button class="btn" id="add-faq" type="button">新增 FAQ</button>
+        </div>
+      </div>
+      <p class="muted" id="faq-msg"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>#</th><th>問題</th><th>課程</th><th>關鍵字</th><th>向量</th><th></th></tr></thead>
+        <tbody id="faq-rows"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 對話紀錄 -->
+  <section id="tab-chats" class="hidden">
+    <div class="card"><h2>最近的對話</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>#</th><th>使用者</th><th>問題</th><th>結果</th><th>回饋</th></tr></thead>
+        <tbody id="chat-rows"></tbody>
+      </table></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlg-title">FAQ</h2>
+  <label for="f-q">問題</label><input type="text" id="f-q" maxlength="300">
+  <label for="f-a">答案</label><textarea id="f-a"></textarea>
+  <label for="f-c">課程代碼（用逗號分隔，例如 DB,WEB）</label><input type="text" id="f-c">
+  <label for="f-k">關鍵字（格式 詞:權重，用逗號分隔，例如 join:3, 連接:2；權重省略＝3）</label><input type="text" id="f-k">
+  <label><input type="checkbox" id="f-on" checked> 啟用（取消勾選＝下架，不會被回答）</label>
+  <p class="note hidden" id="dlg-err"></p>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="btn ghost" id="dlg-cancel" type="button">取消</button>
+    <button class="btn" id="dlg-save" type="button">儲存</button>
+  </div>
+</dialog>
+
+<script>
+const BASE = __BASE__;
+const $ = (id) => document.getElementById(id);
+$("kb-link").href = BASE + "/admin/kb";
+$("eval-link").href = BASE + "/admin/eval";
+let token = "";
+try { token = sessionStorage.getItem("admin-token") || ""; } catch (e) {}
+
+// 所有顯示資料的地方都用 textContent（不拼 HTML 字串），LINE 使用者輸入的內容才不會變成可執行的程式碼
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+}
+const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+
+function showLogin(msg) {
+  $("login").classList.remove("hidden");
+  $("login-msg").textContent = msg || "就是 .env 裡的 ADMIN_TOKEN。";
+  for (const id of ["tab-ask","tab-stats","tab-faqs","tab-chats"]) $(id).classList.add("hidden");
+  $("tabs").classList.add("hidden");
+}
+
+async function api(path, opt = {}) {
+  const resp = await fetch(BASE + "/api" + path, {
+    ...opt,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token, ...(opt.headers || {}) },
+  });
+  if (resp.status === 401 || resp.status === 503) {
+    const d = await resp.json().catch(() => ({}));
+    showLogin(d.detail || "需要登入");
+    throw new Error("auth");
+  }
+  if (resp.status === 204) return null;
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(typeof data.detail === "string" ? data.detail : "操作失敗（" + resp.status + "）");
+  return data;
+}
+
+// ---------- 分頁 ----------
+let current = "ask";
+function openTab(name) {
+  current = name;
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
+  for (const id of ["ask","stats","faqs","chats"]) $("tab-" + id).classList.toggle("hidden", id !== name);
+  if (name === "stats") loadStats();
+  if (name === "faqs") loadFaqs();
+  if (name === "chats") loadChats();
+}
+$("tabs").addEventListener("click", (e) => { const t = e.target.closest("button"); if (t) openTab(t.dataset.tab); });
+
+async function start() {
+  $("login").classList.add("hidden");
+  $("tabs").classList.remove("hidden");
+  openTab(current);
+  try {
+    const s = await api("/analytics/summary");
+    const mode = $("b-mode");
+    mode.textContent = "搜尋模式：" + s.search_mode + "｜知識來源：" + (s.knowledge === "documents" ? "教材" : "FAQ");
+    const ai = $("b-ai");
+    ai.textContent = s.ai_enabled ? "RAG 已啟用" : "RAG 未啟用（只用關鍵字）";
+    ai.className = "badge " + (s.ai_enabled ? "ok" : "warn");
+  } catch (e) {}
+}
+
+$("login-btn").addEventListener("click", () => {
+  token = $("token").value.trim();
+  try { sessionStorage.setItem("admin-token", token); } catch (e) {}
+  start();
+});
+$("token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("login-btn").click(); });
+$("logout").addEventListener("click", () => {
+  token = ""; try { sessionStorage.removeItem("admin-token"); } catch (e) {}
+  showLogin();
+});
+
+// ---------- 問問看 ----------
+const SAMPLES = ["JOIN 是什麼", "怎麼交報告", "兩個資料表怎麼連在一起", "考試考哪些", "學校餐廳幾點開"];
+for (const s of SAMPLES) {
+  const c = el("button", { class: "chip", type: "button", text: s });
+  c.addEventListener("click", () => { $("q").value = s; ask(); });
+  $("samples").append(c);
+}
+
+function scoreBar(score, passAt, suggestAt) {
+  const pct = Math.max(0, Math.min(1, score)) * 100;
+  const track = el("div", { class: "bar-track" });
+  track.append(el("div", { class: "bar-fill" + (score >= passAt ? " pass" : ""), style: "width:" + pct + "%" }));
+  track.append(el("div", { class: "tick", style: "left:" + passAt * 100 + "%", title: "回答門檻" }));
+  return track;
+}
+
+async function ask() {
+  const text = $("q").value.trim();
+  if (!text) return;
+  const btn = $("ask-btn"); btn.disabled = true; btn.textContent = "思考中…";
+  try {
+    const r = await api("/ask", { method: "POST", body: JSON.stringify({ text }) });
+    $("ask-result").classList.remove("hidden");
+    $("r-reply").textContent = r.reply;
+    $("r-method").textContent = r.method === "rag" ? "RAG" : "關鍵字比對";
+    $("r-llm").textContent = r.answered ? (r.used_llm ? "AI 產生的回答" : "FAQ 標準答案") : "沒找到答案";
+    $("r-llm").className = "badge " + (r.answered ? "ok" : "warn");
+    const notes = clear($("r-notes"));
+    for (const n of r.notes) notes.append(el("div", { class: "note", text: n }));
+
+    const kw = clear($("r-kw"));
+    if (!r.keyword.items.length) kw.append(el("li", { class: "muted", text: "沒有命中任何關鍵字" }));
+    for (const it of r.keyword.items) {
+      kw.append(el("li", {}, el("div", {}, el("div", { text: it.question }), el("div", { class: "muted", text: "命中：" + it.hits.join("、") })),
+        el("span", { class: "score", text: "分數 " + it.score })));
+    }
+    const rag = clear($("r-rag"));
+    $("r-rag-hint").textContent = r.rag.enabled
+      ? "相似度越高越像；綠色＝達到回答門檻（" + r.thresholds.answer + "），橘色刻度是門檻位置。"
+      : "RAG 沒有執行（沒設定 GEMINI_API_KEY、尚未計算向量，或呼叫失敗）。";
+    for (const it of r.rag.items) {
+      rag.append(el("li", {}, el("div", { style: "flex:1" }, el("div", { text: it.question }), scoreBar(it.score, r.thresholds.answer, r.thresholds.suggest)),
+        el("span", { class: "score", text: it.score.toFixed(2) })));
+    }
+  } catch (e) { if (e.message !== "auth") alert(e.message); }
+  btn.disabled = false; btn.textContent = "送出";
+}
+$("ask-btn").addEventListener("click", ask);
+
+// ---------- 統計 ----------
+async function loadStats() {
+  try {
+    const s = await api("/analytics/summary");
+    const docs = s.knowledge === "documents";  // 有教材時機器人只根據教材回答，統計也看教材；沒有教材就看舊的 FAQ
+    const common = [
+      ["使用者", s.members], ["對話數", s.chats], ["回答率", s.answer_rate == null ? "—" : Math.round(s.answer_rate * 100) + "%"],
+      ["👍 有幫助", s.helpful], ["👎 沒幫助", s.not_helpful],
+    ];
+    const items = (docs
+      ? [["教材文件", s.documents], ["啟用中的段落", s.chunks], ["已算向量", s.chunks_embedded + " / " + s.chunks]]
+      : [["啟用中的 FAQ", s.faqs], ["已有向量", s.faqs_embedded + " / " + s.faqs]]).concat(common);
+    const box = clear($("stats"));
+    for (const [label, v] of items) box.append(el("div", { class: "stat" }, el("b", { text: String(v) }), el("span", { text: label })));
+    $("top-title").textContent = docs ? "最常被當成依據的教材段落" : "最常被問的 FAQ";
+    $("unans-title").textContent = docs ? "沒答出來的問題（下一批該補進教材的）" : "沒答出來的問題（下一批該補的 FAQ）";
+    const top = clear($("top")), un = clear($("unans"));
+    const [t, u] = await Promise.all([api(docs ? "/analytics/top-chunks" : "/analytics/top-faqs"), api("/analytics/unanswered")]);
+    if (!t.length) top.append(el("li", { class: "muted", text: "還沒有資料" }));
+    for (const x of t) top.append(el("li", {}, el("span", { text: x.rank + ". " + (docs ? x.label : x.question) }), el("span", { class: "score", text: x.count + " 次" })));
+    if (!u.length) un.append(el("li", { class: "muted", text: "太好了，目前沒有未回答的問題" }));
+    for (const x of u) un.append(el("li", {}, el("span", { text: x.question }), el("span", { class: "score", text: x.count + " 次" })));
+  } catch (e) {}
+}
+
+// ---------- FAQ 管理 ----------
+let editingId = null;
+async function loadFaqs() {
+  try {
+    const faqs = await api("/faqs");
+    const body = clear($("faq-rows"));
+    for (const f of faqs) {
+      const tr = el("tr", {},
+        el("td", { text: String(f.faq_id) }),
+        el("td", { text: (f.is_active ? "" : "（已下架）") + f.question }),
+        el("td", { text: f.courses.map((c) => c.code).join("、") }),
+        el("td", { class: "muted", text: f.keywords.map((k) => k.word + ":" + k.weight).join("、") }),
+        el("td", { text: f.has_embedding ? "✔" : "—" }),
+      );
+      const edit = el("button", { class: "btn ghost", type: "button", text: "編輯" });
+      edit.addEventListener("click", () => openDialog(f));
+      const del = el("button", { class: "btn danger", type: "button", text: "刪除" });
+      del.addEventListener("click", async () => {
+        if (!confirm("確定刪除「" + f.question + "」？相關的對話紀錄也會一起清掉。")) return;
+        try { await api("/faqs/" + f.faq_id, { method: "DELETE" }); loadFaqs(); } catch (e) { if (e.message !== "auth") alert(e.message); }
+      });
+      tr.append(el("td", {}, el("div", { class: "row" }, edit, del)));
+      body.append(tr);
+    }
+  } catch (e) {}
+}
+
+function openDialog(f) {
+  editingId = f ? f.faq_id : null;
+  $("dlg-title").textContent = f ? "編輯 FAQ #" + f.faq_id : "新增 FAQ";
+  $("f-q").value = f ? f.question : ""; $("f-a").value = f ? f.answer : "";
+  $("f-c").value = f ? f.courses.map((c) => c.code).join(",") : "";
+  $("f-k").value = f ? f.keywords.map((k) => k.word + ":" + k.weight).join(", ") : "";
+  $("f-on").checked = f ? f.is_active : true;
+  $("dlg-err").classList.add("hidden");
+  $("dlg").showModal();
+}
+$("add-faq").addEventListener("click", () => openDialog(null));
+$("dlg-cancel").addEventListener("click", () => $("dlg").close());
+$("dlg-save").addEventListener("click", async () => {
+  const keywords = $("f-k").value.split(/[,，]/).map((s) => s.trim()).filter(Boolean).map((s) => {
+    const i = s.lastIndexOf(":");
+    const w = i > 0 ? parseInt(s.slice(i + 1), 10) : NaN;
+    return i > 0 && w >= 1 ? { word: s.slice(0, i).trim(), weight: w } : { word: s, weight: 3 };
+  });
+  const payload = {
+    question: $("f-q").value.trim(), answer: $("f-a").value.trim(), is_active: $("f-on").checked,
+    course_codes: $("f-c").value.split(/[,，]/).map((s) => s.trim()).filter(Boolean), keywords,
+  };
+  try {
+    await api(editingId ? "/faqs/" + editingId : "/faqs", { method: editingId ? "PUT" : "POST", body: JSON.stringify(payload) });
+    $("dlg").close(); loadFaqs();
+  } catch (e) {
+    if (e.message === "auth") return;
+    $("dlg-err").textContent = e.message; $("dlg-err").classList.remove("hidden");
+  }
+});
+async function reindex(force) {
+  $("faq-msg").textContent = "計算中…";
+  try {
+    const r = await api("/admin/reindex?force=" + force, { method: "POST" });
+    $("faq-msg").textContent = "完成，更新了 " + r.updated + " 則 FAQ 的向量。";
+    loadFaqs();
+  } catch (e) { if (e.message !== "auth") $("faq-msg").textContent = "失敗：" + e.message; }
+}
+$("reindex").addEventListener("click", () => reindex(false));
+$("reindex-all").addEventListener("click", () => reindex(true));
+
+// ---------- 對話紀錄 ----------
+async function loadChats() {
+  try {
+    const rows = await api("/analytics/recent");
+    const body = clear($("chat-rows"));
+    if (!rows.length) body.append(el("tr", {}, el("td", { colspan: "5", class: "muted", text: "還沒有對話" })));
+    for (const c of rows) {
+      body.append(el("tr", {},
+        el("td", { text: String(c.chat_id) }),
+        el("td", { text: c.member_id == null ? "—" : "使用者 " + c.member_id }),
+        el("td", { text: c.question }),
+        el("td", { text: c.answered ? "✔ " + c.faq + "（" + c.score + "）" : "✘ 沒答出來" }),
+        el("td", { text: c.is_helpful == null ? "—" : c.is_helpful ? "👍" : "👎" }),
+      ));
+    }
+  } catch (e) {}
+}
+
+if (token) start(); else showLogin();
+</script>
+</body>
+</html>

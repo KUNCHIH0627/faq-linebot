@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>實驗（Benchmark）｜課程 FAQ 後台</title>
+<style>
+  :root {
+    --bg:#f4f6f8; --card:#ffffff; --text:#14304a; --muted:#5b6b7a; --line:#dde4ea;
+    --accent:#1b6f8f; --accent-soft:#e3f1f6; --ok:#1f8a5b; --ok-soft:#e1f4ea;
+    --warn:#b5532e; --warn-soft:#fbede4; --bad:#b5332e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#0f1b26; --card:#172736; --text:#e6eef4; --muted:#93a6b6; --line:#2a3d4d;
+      --accent:#5cb8d6; --accent-soft:#17384a; --ok:#58c996; --ok-soft:#153a2b;
+      --warn:#f0946b; --warn-soft:#41261a; --bad:#ff8a84;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  header { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  .bar { max-width:1100px; margin:0 auto; padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  h1 { font-size:18px; margin:0; flex:1 1 auto; }
+  a.badge, .badge { font-size:13px; padding:2px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent);
+    white-space:nowrap; text-decoration:none; }
+  .badge.ok { background:var(--ok-soft); color:var(--ok); }
+  .badge.warn { background:var(--warn-soft); color:var(--warn); }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 10px; }
+  .stats { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .stat b { display:block; font-size:24px; line-height:1.3; }
+  .stat span { color:var(--muted); font-size:13px; }
+  textarea, input[type=text], input[type=password], select { width:100%; font:inherit; padding:10px 12px; color:var(--text);
+    background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  textarea { min-height:70px; resize:vertical; }
+  input[type=file] { font:inherit; max-width:100%; }
+  button.btn { font:inherit; padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent);
+    color:#fff; cursor:pointer; white-space:nowrap; }
+  /* 深色模式下，實心按鈕的字要用深色；外框按鈕（ghost／danger）維持自己的顏色 */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.btn:not(.ghost):not(.danger) { color:#0f1b26; } }
+  button.btn.ghost { background:none; color:var(--accent); }
+  button.btn.danger { border-color:var(--bad); color:var(--bad); background:none; }
+  button.btn.small { padding:3px 10px; font-size:14px; }
+  button.btn:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .muted { color:var(--muted); font-size:14px; }
+  .note { font-size:14px; color:var(--warn); background:var(--warn-soft); border-radius:8px; padding:6px 10px; margin-top:8px; }
+  .okbox { font-size:14px; color:var(--ok); background:var(--ok-soft); border-radius:8px; padding:6px 10px; margin-top:8px; }
+  .reply { white-space:pre-wrap; background:var(--bg); border-radius:8px; padding:12px; border:1px solid var(--line); }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:14px; margin:0 0 12px; }
+  .flow span.step { background:var(--accent-soft); color:var(--accent); border-radius:8px; padding:3px 10px; }
+  .flow span.arrow { color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; border-top:0; font-size:13px; }
+  tr.off td { opacity:.55; }
+  .scroll { overflow-x:auto; }
+  .scroll.tall { max-height:70vh; overflow:auto; }  /* 段落很多時，表格自己捲動，不要把整頁撐得很長 */
+  .scroll.tall th { position:sticky; top:0; background:var(--card); z-index:1; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .path { word-break:break-all; }
+  .preview { color:var(--muted); font-size:14px; word-break:break-all; }
+  .progress { height:10px; background:var(--line); border-radius:5px; overflow:hidden; margin-top:8px; }
+  .progress > div { height:100%; background:var(--accent); width:0; transition:width .2s; }
+  .bar-track { height:6px; background:var(--line); border-radius:3px; margin-top:4px; position:relative; min-width:120px; }
+  .bar-fill { height:100%; border-radius:3px; background:var(--accent); }
+  .bar-fill.pass { background:var(--ok); }
+  .tick { position:absolute; top:-3px; width:2px; height:12px; background:var(--warn); }
+  .tick.soft { background:var(--muted); opacity:.6; }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--text); width:min(760px,94vw); padding:20px; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  pre.full { white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    padding:12px; max-height:55vh; overflow:auto; font:14px/1.6 ui-monospace,Menlo,Consolas,"Noto Sans TC",monospace; }
+  label { display:block; margin:10px 0 4px; font-size:14px; color:var(--muted); }
+  label.inline { display:inline-flex; gap:6px; align-items:center; margin:0; color:var(--text); }
+  .hidden { display:none !important; }
+  #login { max-width:380px; margin:12vh auto; }
+  ul.plain { margin:6px 0 0; padding-left:20px; }
+  .badge.bad { background:var(--warn-soft); color:var(--bad); }
+  .stat small { display:block; color:var(--muted); font-size:12px; margin-top:2px; }
+  td.best { font-weight:700; color:var(--ok); }
+  tr.current td { background:var(--accent-soft); }
+  .grid2 { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+  .q { word-break:break-word; }
+  .expected { color:var(--muted); font-size:13px; word-break:break-all; }
+  .nowrap { white-space:nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>實驗（Benchmark）</h1>
+    <span class="badge" id="b-model">…</span>
+    <span class="badge" id="b-threshold">…</span>
+    <a class="badge" id="kb-link" href="#">知識庫</a>
+    <a class="badge" id="back" href="#">← 回後台</a>
+    <button class="btn ghost small" id="logout" type="button">登出</button>
+  </div>
+</header>
+
+<main>
+  <div id="login" class="card hidden">
+    <h2>請輸入管理 token</h2>
+    <p class="muted" id="login-msg">就是 .env 裡的 ADMIN_TOKEN。</p>
+    <input type="password" id="token" autocomplete="current-password" placeholder="ADMIN_TOKEN">
+    <div class="row" style="margin-top:12px"><button class="btn" id="login-btn" type="button">登入</button></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <h2>這個頁面在做什麼</h2>
+      <div class="flow">
+        <span class="step">① 上傳題庫 CSV</span><span class="arrow">→</span>
+        <span class="step">② 每一題都走和機器人一樣的檢索</span><span class="arrow">→</span>
+        <span class="step">③ 看正確段落排第幾名</span><span class="arrow">→</span>
+        <span class="step">④ 算出 Recall、MRR、最好的門檻</span><span class="arrow">→</span>
+        <span class="step">⑤ 改設定後再跑一次，和之前比較</span>
+      </div>
+      <p class="muted">同一份題庫建好後不要再改題目（要改就用新名稱另存，例如 _v2），不同次的分數才能互相比較。
+        每次跑分都會把當時的向量模型、門檻、每份教材的切段參數一起存下來。</p>
+    </div>
+
+    <!-- ① 題庫 -->
+    <div class="card">
+      <h2>① 題庫</h2>
+      <p class="muted">CSV 欄位：<b>question</b>、<b>expected</b>（必填；教材沒有答案的題目 expected 留空），
+        <b>type</b>、<b>week</b>、<b>note</b>（選填，type 會用來分組統計）。</p>
+      <div class="grid2">
+        <div><label for="file">CSV 檔案</label><input type="file" id="file" accept=".csv,text/csv"></div>
+        <div><label for="set-name">題庫名稱</label><input type="text" id="set-name" maxlength="100" placeholder="例如 web_benchmark_v1"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="upload-btn" type="button">上傳題庫</button></div>
+      <div id="up-msg"></div>
+      <div class="scroll" style="margin-top:12px">
+        <table>
+          <thead><tr><th>名稱</th><th class="num">題數</th><th class="num">教材沒有</th><th class="num">跑分次數</th><th>建立時間</th><th></th></tr></thead>
+          <tbody id="sets"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ② 跑分 -->
+    <div class="card">
+      <h2>② 跑分</h2>
+      <div class="grid2">
+        <div><label for="set-select">用哪份題庫</label><select id="set-select"></select></div>
+        <div><label for="note">備註：這次改了什麼？</label><input type="text" id="note" maxlength="200" placeholder="例如：基準線／chunk max=500／換 e5 模型"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="run-btn" type="button">開始跑分</button>
+        <span class="muted" id="run-msg"></span></div>
+    </div>
+
+    <!-- ③ 結果 -->
+    <div class="card hidden" id="result-card">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="result-title" style="margin:0">這次的結果</h2>
+        <button class="btn ghost small" id="csv-btn" type="button">下載每題結果（CSV）</button>
+      </div>
+      <p class="muted" id="result-settings"></p>
+      <div class="stats" id="result-stats"></div>
+
+      <h2>依題目類型</h2>
+      <p class="muted">看看哪一類題目特別弱，例如口語的說法是不是比較常找不到。</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>類型</th><th class="num">題數</th><th class="num">Recall@1</th><th class="num" id="th-type-topk">Recall@3</th><th class="num">準確率（目前門檻）</th></tr></thead>
+          <tbody id="by-type"></tbody>
+        </table>
+      </div>
+
+      <h2 style="margin-top:16px">每一題</h2>
+      <div class="row">
+        <label class="inline">類型 <select id="f-type" style="width:auto"></select></label>
+        <label class="inline">結果 <select id="f-outcome" style="width:auto">
+          <option value="">全部</option>
+          <option value="right">答對</option><option value="wrong">答錯章節</option><option value="missed">漏答</option>
+          <option value="forced">硬答</option><option value="rejected">正確拒答</option>
+        </select></label>
+        <span class="muted" id="q-count"></span>
+      </div>
+      <div class="scroll tall" style="margin-top:8px">
+        <table>
+          <thead><tr><th class="num">#</th><th>題目</th><th>類型</th><th class="num">正確段落排名</th><th class="num">第 1 名分數</th><th>第 1 名段落</th><th>結果</th></tr></thead>
+          <tbody id="questions"></tbody>
+        </table>
+      </div>
+      <p class="muted">結果的意思（用跑分當時的門檻判斷）：
+        <b>答對</b>＝第 1 名過門檻，而且正確段落在交給 LLM 的前幾段裡；<b>答錯章節</b>＝過門檻但正確段落沒被選進去；
+        <b>漏答</b>＝教材有答案，但分數沒過門檻；<b>硬答</b>＝教材沒有答案，分數卻過了門檻；<b>正確拒答</b>＝教材沒有答案，分數也沒過門檻。</p>
+
+      <h2 style="margin-top:16px">門檻掃描</h2>
+      <p class="muted">門檻設在多少時，各種結果有幾題。藍底那一列是跑分當時的門檻。</p>
+      <div class="scroll tall">
+        <table>
+          <thead><tr><th class="num">門檻</th><th class="num">答對</th><th class="num">答錯章節</th><th class="num">漏答</th><th class="num">硬答</th><th class="num">正確拒答</th><th class="num">準確率</th></tr></thead>
+          <tbody id="sweep"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ④ 歷次比較 -->
+    <div class="card">
+      <h2>④ 歷次比較</h2>
+      <p class="muted">只列出上面選的那份題庫。每一欄最好的數字會用綠色標出來，點「看」可以打開那一次的完整結果。</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th class="num">#</th><th>時間</th><th>備註</th><th>向量模型</th><th class="num">門檻</th>
+            <th class="num">Recall@1</th><th class="num">Recall@3</th><th class="num">Recall@10</th><th class="num">MRR</th>
+            <th class="num">準確率</th><th class="num">建議門檻</th><th></th></tr></thead>
+          <tbody id="runs"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlg-title" style="margin-top:0"></h2>
+  <div class="scroll tall">
+    <table>
+      <thead><tr><th class="num">#</th><th>題目</th><th>正確答案在哪</th><th>類型</th><th>週次</th></tr></thead>
+      <tbody id="dlg-body"></tbody>
+    </table>
+  </div>
+  <div class="row" style="margin-top:12px; justify-content:flex-end"><button class="btn ghost" id="dlg-close" type="button">關閉</button></div>
+</dialog>
+
+<script>
+const BASE = __BASE__;
+const $ = (id) => document.getElementById(id);
+let token = "";
+try { token = sessionStorage.getItem("admin-token") || ""; } catch (e) {}  // 和 /admin、/admin/kb 共用，登入過就不用再輸入
+
+// ───────── 小工具（helper）─────────
+// 所有顯示資料的地方都用 textContent（不拼 HTML 字串），題目內容才不會變成可執行的程式碼（防 XSS）
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+}
+const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+const pct = (x) => (x == null ? "—" : Math.round(x * 100) + "%");
+const fix = (x, d = 3) => (x == null ? "—" : Number(x).toFixed(d));
+const when = (iso) => (iso ? iso.replace("T", " ").slice(0, 16) : "");
+const OUTCOME = {
+  right: ["答對", "ok"], rejected: ["正確拒答", "ok"], wrong: ["答錯章節", "warn"], missed: ["漏答", "warn"], forced: ["硬答", "bad"],
+};
+$("back").href = BASE + "/admin";
+$("kb-link").href = BASE + "/admin/kb";
+
+// ───────── 資料載入（fetch）─────────
+async function api(path, opt = {}) {
+  const resp = await fetch(BASE + "/api" + path, {
+    ...opt,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token, ...(opt.headers || {}) },
+  });
+  if (resp.status === 401 || resp.status === 503) {
+    const d = await resp.json().catch(() => ({}));
+    showLogin(d.detail || "需要登入");
+    throw new Error("auth");
+  }
+  if (resp.status === 204) return null;
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(typeof data.detail === "string" ? data.detail : "操作失敗（" + resp.status + "）");
+  return data;
+}
+const fail = (e) => { if (e.message !== "auth") alert(e.message); };
+
+async function loadStatus() {
+  const s = await api("/knowledge/status");
+  $("b-model").textContent = "向量模型：" + s.embed_model;
+  $("b-threshold").textContent = "目前門檻：" + s.thresholds.answer;
+}
+
+// ───────── ① 題庫 ─────────
+let sets = [];
+let selectedSet = null;
+async function loadSets() {
+  sets = await api("/eval/sets");
+  if (!sets.some((s) => s.set_id === selectedSet)) selectedSet = sets.length ? sets[0].set_id : null;
+  renderSets();
+}
+function renderSets() {
+  const body = clear($("sets"));
+  if (!sets.length) body.append(el("tr", {}, el("td", { colspan: "6", class: "muted", text: "還沒有題庫，先上傳一份 CSV。" })));
+  for (const s of sets) {
+    const pick = el("button", { class: "btn ghost small", type: "button", text: s.set_id === selectedSet ? "使用中" : "選這份" });
+    pick.addEventListener("click", () => selectSet(s.set_id));
+    const view = el("button", { class: "btn ghost small", type: "button", text: "看題目" });
+    view.addEventListener("click", () => openSet(s.set_id));
+    const del = el("button", { class: "btn danger small", type: "button", text: "刪除" });
+    del.addEventListener("click", () => deleteSet(s));
+    body.append(el("tr", { class: s.set_id === selectedSet ? "current" : "" },
+      el("td", { text: s.name }), el("td", { class: "num", text: String(s.questions) }),
+      el("td", { class: "num", text: String(s.unanswerable) }), el("td", { class: "num", text: String(s.runs) }),
+      el("td", { class: "num", text: when(s.created_at) }), el("td", {}, el("div", { class: "row" }, pick, view, del))));
+  }
+  const sel = clear($("set-select"));
+  for (const s of sets) sel.append(el("option", { value: String(s.set_id), text: s.name + "（" + s.questions + " 題）" }));
+  if (selectedSet != null) sel.value = String(selectedSet);
+  $("run-btn").disabled = selectedSet == null;
+}
+async function selectSet(id) {
+  selectedSet = id;
+  renderSets();
+  await loadRuns();
+}
+async function uploadSet() {
+  const f = $("file").files[0];
+  const msg = clear($("up-msg"));
+  const name = $("set-name").value.trim();
+  if (!f) { msg.append(el("div", { class: "note", text: "請先選一個 CSV 檔。" })); return; }
+  if (!name) { msg.append(el("div", { class: "note", text: "請幫題庫取一個名稱。" })); return; }
+  const btn = $("upload-btn"); btn.disabled = true; btn.textContent = "上傳中…";
+  try {
+    const params = new URLSearchParams({ name, filename: f.name });
+    const s = await api("/eval/sets?" + params, { method: "POST", headers: { "Content-Type": "text/csv" }, body: f });
+    msg.append(el("div", { class: "okbox", text: "已存成題庫「" + s.name + "」：" + s.questions + " 題（教材沒有答案的 " + s.unanswerable + " 題）。" }));
+    $("file").value = ""; $("set-name").value = "";
+    selectedSet = s.set_id;
+    await loadSets(); await loadRuns();
+  } catch (e) { if (e.message !== "auth") msg.append(el("div", { class: "note", text: e.message })); }
+  btn.disabled = false; btn.textContent = "上傳題庫";
+}
+async function deleteSet(s) {
+  if (!confirm("確定要刪除題庫「" + s.name + "」？它的 " + s.runs + " 次跑分紀錄也會一起刪掉。")) return;
+  try { await api("/eval/sets/" + s.set_id, { method: "DELETE" }); await loadSets(); await loadRuns(); } catch (e) { fail(e); }
+}
+async function openSet(id) {
+  try {
+    const s = await api("/eval/sets/" + id);
+    $("dlg-title").textContent = s.name + "（" + s.questions + " 題）";
+    const body = clear($("dlg-body"));
+    for (const q of s.items) {
+      body.append(el("tr", {},
+        el("td", { class: "num", text: String(q.position) }), el("td", { class: "q", text: q.question }),
+        el("td", { class: "expected", text: q.expected.length ? q.expected.join(" | ") : "（教材沒有答案）" }),
+        el("td", { text: q.type || "" }), el("td", { text: q.week || "" })));
+    }
+    $("dlg").showModal();
+  } catch (e) { fail(e); }
+}
+
+// ───────── ② 跑分 ─────────
+async function runSet() {
+  if (selectedSet == null) return;
+  const btn = $("run-btn"); btn.disabled = true; btn.textContent = "跑分中…";
+  $("run-msg").textContent = "每一題都要算向量、找段落，請稍等（題目多或用 Gemini 時可能要幾十秒）。";
+  try {
+    const r = await api("/eval/sets/" + selectedSet + "/runs", { method: "POST", body: JSON.stringify({ note: $("note").value.trim() || null }) });
+    $("run-msg").textContent = "完成，花了 " + r.elapsed_seconds + " 秒。";
+    $("note").value = "";
+    renderResult(r);
+    await loadSets(); await loadRuns();
+    $("result-card").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { $("run-msg").textContent = e.message === "auth" ? "" : e.message; }
+  btn.disabled = selectedSet == null; btn.textContent = "開始跑分";
+}
+
+// ───────── ③ 結果（DOM render）─────────
+let current = null;
+function renderResult(r) {
+  current = r;
+  show("result-card", true);
+  $("result-title").textContent = "第 " + r.run_id + " 次跑分：" + (r.set_name || "") + (r.note ? "｜" + r.note : "");
+  const st = r.settings;
+  const docs = (st.documents || []).map((d) => d.filename + "（" + d.chunks + " 段，max=" + d.chunk_params.max_chars +
+    "、overlap=" + d.chunk_params.overlap_chars + "、min=" + d.chunk_params.min_chars + "）").join("；");
+  $("result-settings").textContent = when(r.created_at) + "｜向量模型 " + st.embed_model + "（" + st.embed_dim + " 維，" +
+    st.vector_backend + "）｜候選前 " + st.k + " 名、交給 LLM " + st.top_k + " 段｜門檻 " + st.threshold + "｜教材：" + (docs || "無");
+
+  const cards = [
+    ["Recall@1", pct(r.recall_at_1), "正確段落排第 1 名"],
+    ["Recall@" + st.top_k, pct(r.recall_at_top_k), "正確段落有交給 LLM"],
+    ["Recall@" + st.k, pct(r.recall_at_k), "前 " + st.k + " 名找得到"],
+    ["MRR", fix(r.mrr), "越接近 1 越好"],
+    ["準確率", pct(r.accuracy_at_threshold), "用當時的門檻 " + st.threshold],
+    ["建議門檻", fix(r.best_threshold, 2), "準確率可到 " + pct(r.best_accuracy)],
+  ];
+  const box = clear($("result-stats"));
+  for (const [label, v, hint] of cards) box.append(el("div", { class: "stat" }, el("b", { text: v }), el("span", { text: label }), el("small", { text: hint })));
+  box.append(el("div", { class: "stat" }, el("b", { text: r.total + " 題" }), el("span", { text: "有答案 " + r.answerable + "／沒答案 " + r.unanswerable })));
+
+  $("th-type-topk").textContent = "Recall@" + st.top_k;
+  const bt = clear($("by-type"));
+  for (const g of r.by_type) {
+    bt.append(el("tr", {}, el("td", { text: g.type }), el("td", { class: "num", text: String(g.count) }),
+      el("td", { class: "num", text: pct(g.recall_at_1) }), el("td", { class: "num", text: pct(g.recall_at_top_k) }),
+      el("td", { class: "num", text: pct(g.accuracy) })));
+  }
+
+  const types = [...new Set(r.questions.map((q) => q.type || ""))];
+  const ft = clear($("f-type"));
+  ft.append(el("option", { value: "*", text: "全部" }));
+  for (const t of types) ft.append(el("option", { value: t, text: t || "（未分類）" }));
+  $("f-outcome").value = "";
+  renderQuestions();
+
+  const sw = clear($("sweep"));
+  const near = (t) => Math.abs(t - st.threshold) < 0.005;
+  const scores = r.questions.map((q) => q.top_score);
+  const lo = Math.max(0, Math.floor(Math.min(...scores) * 20) / 20 - 0.05), hi = Math.min(1, Math.ceil(Math.max(...scores) * 20) / 20 + 0.05);
+  for (const s of r.sweep) {
+    const t = s.threshold;
+    if (!near(t) && (t < lo - 1e-9 || t > hi + 1e-9)) continue;  // 只顯示分數附近的範圍，加上目前門檻那一列
+    sw.append(el("tr", { class: near(t) ? "current" : "" },
+      el("td", { class: "num", text: t.toFixed(2) }), el("td", { class: "num", text: String(s.right) }),
+      el("td", { class: "num", text: String(s.wrong) }), el("td", { class: "num", text: String(s.missed) }),
+      el("td", { class: "num", text: String(s.forced) }), el("td", { class: "num", text: String(s.rejected) }),
+      el("td", { class: "num", text: pct(s.accuracy) })));
+  }
+}
+function renderQuestions() {
+  if (!current) return;
+  const t = $("f-type").value, o = $("f-outcome").value;
+  const list = current.questions.filter((q) => (t === "*" || (q.type || "") === t) && (!o || q.outcome === o));
+  $("q-count").textContent = "共 " + list.length + " 題";
+  const body = clear($("questions"));
+  for (const q of list) {
+    const [txt, cls] = OUTCOME[q.outcome];
+    body.append(el("tr", {},
+      el("td", { class: "num", text: String(q.position) }),
+      el("td", {}, el("div", { class: "q", text: q.question }),
+        el("div", { class: "expected", text: q.expected.length ? "答案在：" + q.expected.join(" | ") : "（教材沒有答案）" })),
+      el("td", { class: "nowrap", text: q.type || "" }),
+      el("td", { class: "num", text: q.expected.length ? (q.hit_rank ? "第 " + q.hit_rank + " 名" : "前 " + current.settings.k + " 名都沒有") : "—" }),
+      el("td", { class: "num", text: fix(q.top_score) }),
+      el("td", { class: "path", text: q.top_label }),
+      el("td", {}, el("span", { class: "badge " + cls, text: txt }))));
+  }
+}
+async function downloadCsv() {
+  if (!current) return;
+  try {
+    const resp = await fetch(BASE + "/api/eval/runs/" + current.run_id + "/csv", { headers: { Authorization: "Bearer " + token } });
+    if (!resp.ok) throw new Error("下載失敗（" + resp.status + "）");
+    const url = URL.createObjectURL(await resp.blob());
+    const a = el("a", { href: url, download: "eval_run_" + current.run_id + ".csv" });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) { fail(e); }
+}
+
+// ───────── ④ 歷次比較 ─────────
+async function loadRuns() {
+  const body = clear($("runs"));
+  if (selectedSet == null) { body.append(el("tr", {}, el("td", { colspan: "12", class: "muted", text: "先選一份題庫。" }))); return; }
+  const runs = await api("/eval/runs?set_id=" + selectedSet);
+  if (!runs.length) { body.append(el("tr", {}, el("td", { colspan: "12", class: "muted", text: "這份題庫還沒跑過分。" }))); return; }
+  const keys = ["recall_at_1", "recall_at_top_k", "recall_at_k", "mrr", "accuracy_at_threshold"];
+  const best = {};
+  for (const k of keys) best[k] = Math.max(...runs.map((r) => (r[k] == null ? -1 : r[k])));
+  const cell = (r, k, f) => el("td", { class: "num" + (runs.length > 1 && r[k] != null && r[k] === best[k] ? " best" : ""), text: f(r[k]) });
+  for (const r of runs) {
+    const view = el("button", { class: "btn ghost small", type: "button", text: "看" });
+    view.addEventListener("click", () => openRun(r.run_id));
+    const del = el("button", { class: "btn danger small", type: "button", text: "刪" });
+    del.addEventListener("click", () => deleteRun(r));
+    body.append(el("tr", { class: current && current.run_id === r.run_id ? "current" : "" },
+      el("td", { class: "num", text: String(r.run_id) }), el("td", { class: "num", text: when(r.created_at) }),
+      el("td", { text: r.note || "" }), el("td", { class: "path", text: r.settings.embed_model || "" }),
+      el("td", { class: "num", text: String(r.settings.threshold) }),
+      cell(r, "recall_at_1", pct), cell(r, "recall_at_top_k", pct), cell(r, "recall_at_k", pct), cell(r, "mrr", fix),
+      cell(r, "accuracy_at_threshold", pct), el("td", { class: "num", text: fix(r.best_threshold, 2) }),
+      el("td", {}, el("div", { class: "row" }, view, del))));
+  }
+}
+async function openRun(id) {
+  try { renderResult(await api("/eval/runs/" + id)); await loadRuns(); $("result-card").scrollIntoView({ behavior: "smooth" }); } catch (e) { fail(e); }
+}
+async function deleteRun(r) {
+  if (!confirm("確定要刪除第 " + r.run_id + " 次跑分？")) return;
+  try {
+    await api("/eval/runs/" + r.run_id, { method: "DELETE" });
+    if (current && current.run_id === r.run_id) { current = null; show("result-card", false); }
+    await loadSets(); await loadRuns();
+  } catch (e) { fail(e); }
+}
+
+// ───────── 綁定事件（Event → Function）─────────
+$("upload-btn").addEventListener("click", uploadSet);
+$("file").addEventListener("change", () => {   // 選了檔案就用檔名當預設的題庫名稱
+  const f = $("file").files[0];
+  if (f && !$("set-name").value.trim()) $("set-name").value = f.name.replace(/\.csv$/i, "");
+});
+$("set-select").addEventListener("change", () => selectSet(Number($("set-select").value)));
+$("run-btn").addEventListener("click", runSet);
+$("f-type").addEventListener("change", renderQuestions);
+$("f-outcome").addEventListener("change", renderQuestions);
+$("csv-btn").addEventListener("click", downloadCsv);
+$("dlg-close").addEventListener("click", () => $("dlg").close());
+
+// ───────── 登入與啟動 ─────────
+function showLogin(msg) {
+  show("login", true); show("app", false);
+  $("login-msg").textContent = msg || "就是 .env 裡的 ADMIN_TOKEN。";
+}
+async function start() {
+  show("login", false); show("app", true);
+  try { await loadStatus(); await loadSets(); await loadRuns(); } catch (e) { fail(e); }
+}
+$("login-btn").addEventListener("click", () => {
+  token = $("token").value.trim();
+  try { sessionStorage.setItem("admin-token", token); } catch (e) {}
+  start();
+});
+$("token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("login-btn").click(); });
+$("logout").addEventListener("click", () => {
+  token = ""; try { sessionStorage.removeItem("admin-token"); } catch (e) {}
+  showLogin();
+});
+
+if (token) start(); else showLogin();   // ← 整支程式的啟動點
+</script>
+</body>
+</html>

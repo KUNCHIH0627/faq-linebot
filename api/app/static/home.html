@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="description" content="在 LINE 問課程問題，AI 只根據課程提供的資料回答，找不到就誠實說不知道。">
+<style>
+  :root {
+    --bg:#f4f7f9; --card:#ffffff; --text:#14304a; --muted:#5b6b7a; --line:#dde4ea;
+    --accent:#1b6f8f; --accent-2:#2a9d8f; --accent-soft:#e3f1f6; --ok:#1f8a5b; --ok-soft:#e1f4ea;
+    --warn:#b5532e; --warn-soft:#fbede4; --hero-a:#14304a; --hero-b:#1b6f8f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0f1b26; --card:#172736; --text:#e6eef4; --muted:#93a6b6; --line:#2a3d4d;
+      --accent:#5cb8d6; --accent-2:#6fd0c1; --accent-soft:#17384a; --ok:#58c996; --ok-soft:#153a2b;
+      --warn:#f0946b; --warn-soft:#41261a; --hero-a:#0b1620; --hero-b:#154a62;
+    }
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  a { color:var(--accent); }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 20px; }
+
+  /* 首屏 */
+  .hero { background:linear-gradient(135deg,var(--hero-a),var(--hero-b)); color:#fff; padding:64px 0 72px; }
+  .eyebrow { letter-spacing:3px; font-size:13px; font-weight:700; opacity:.8; margin:0 0 12px; }
+  .hero h1 { font-size:clamp(32px,6vw,52px); line-height:1.2; margin:0 0 16px; }
+  .hero p.lead { font-size:clamp(16px,2.4vw,20px); max-width:640px; margin:0 0 28px; opacity:.92; }
+  .cta { display:flex; flex-wrap:wrap; gap:12px; }
+  .btn { display:inline-block; font:inherit; font-weight:700; padding:12px 22px; border-radius:10px; text-decoration:none;
+    border:2px solid transparent; cursor:pointer; }
+  .btn.primary { background:#fff; color:#14304a; }
+  .btn.line { background:#06c755; color:#fff; }
+  .btn.outline { border-color:rgba(255,255,255,.7); color:#fff; background:none; }
+  .btn:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-visible { outline:3px solid #ffd166; outline-offset:2px; }
+
+  section.block { padding:56px 0 8px; }
+  h2 { font-size:26px; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+
+  /* 流程 */
+  .flow { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); counter-reset:step; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; position:relative; }
+  .step::before { counter-increment:step; content:counter(step); display:inline-grid; place-items:center; width:30px; height:30px;
+    border-radius:50%; background:var(--accent); color:#fff; font-weight:700; margin-bottom:10px; }
+  .step b { display:block; margin-bottom:4px; }
+  .step > span { color:var(--muted); font-size:15px; }
+
+  /* 試問 */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  textarea { width:100%; min-height:88px; resize:vertical; font:inherit; padding:12px 14px; color:var(--text);
+    background:var(--bg); border:1px solid var(--line); border-radius:10px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+  button.send { font:inherit; font-weight:700; padding:10px 22px; border-radius:10px; border:0; background:var(--accent); color:#fff; cursor:pointer; }
+  @media (prefers-color-scheme: dark) { button.send { color:#0f1b26; } }
+  button.send:disabled { opacity:.55; cursor:wait; }
+  .chip { font:inherit; font-size:14px; padding:4px 12px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card); color:var(--text); cursor:pointer; }
+  .chip:hover, .chip[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); }
+  .muted { color:var(--muted); font-size:14px; }
+  .answer { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:14px; }
+  .badge { font-size:13px; padding:2px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+  .badge.ok { background:var(--ok-soft); color:var(--ok); }
+  .badge.warn { background:var(--warn-soft); color:var(--warn); }
+  .err { color:var(--warn); background:var(--warn-soft); border-radius:10px; padding:10px 14px; margin-top:12px; }
+
+  /* LINE */
+  .line-card { display:grid; gap:24px; grid-template-columns:auto 1fr; align-items:center; }
+  .qr { width:180px; height:180px; background:#fff; border-radius:12px; padding:8px; border:1px solid var(--line); }
+  @media (max-width:560px) { .line-card { grid-template-columns:1fr; justify-items:start; } }
+
+  /* FAQ */
+  details { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:2px 16px; margin-bottom:10px; }
+  summary { cursor:pointer; padding:12px 0; font-weight:600; }
+  details p { margin:0 0 14px; white-space:pre-wrap; color:var(--muted); }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
+
+  footer { margin-top:56px; padding:28px 0 48px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer a { margin-right:16px; }
+  .hidden { display:none !important; }
+
+  /* 依模式顯示不同文案：教材模式（documents）或舊的 FAQ 模式（faq）。<body data-mode> 由伺服器決定，頁面一打開就是對的 */
+  [data-for] { display:none; }
+  body[data-mode="faq"] [data-for="faq"], body[data-mode="documents"] [data-for="documents"] { display:revert; }
+
+  /* 收錄的教材 */
+  .sec { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:10px 16px; background:var(--card);
+    border:1px solid var(--line); border-radius:12px; margin-bottom:8px; }
+  .sec-title { flex:1 1 240px; font-weight:600; }
+</style>
+</head>
+<body data-mode="__MODE__">
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">資料庫系統・課程專題</p>
+    <h1 id="title">__TITLE__</h1>
+    <p class="lead">
+      <span data-for="documents">在 LINE 問課程問題，AI 只根據老師的教材回答，並附上出處。教材裡找不到答案時，它會誠實說不知道，不會亂編。</span>
+      <span data-for="faq">在 LINE 問課程問題，AI 只根據整理好的 FAQ 回答。找不到答案時，它會誠實說不知道，不會亂編。</span>
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="#try">網頁試問看看</a>
+      <a class="btn line hidden" id="cta-line" href="#line">加入 LINE 好友</a>
+      <a class="btn outline" href="#kb"><span data-for="documents">看收錄的教材</span><span data-for="faq">看所有 FAQ</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="block" id="how">
+    <h2>它怎麼運作</h2>
+    <p class="sub">這個做法叫 RAG：先「找資料」，再「寫答案」，答案都有出處。</p>
+    <div class="flow">
+      <div class="step"><b>你提出問題</b>
+        <span><span data-for="documents">在 LINE 或這個網頁，用自己的話輸入問題就可以。</span><span data-for="faq">在 LINE 或這個網頁輸入，例如「怎麼交報告」。</span></span></div>
+      <div class="step">
+        <b><span data-for="documents">找出意思最接近的教材段落</span><span data-for="faq">找出意思最接近的 FAQ</span></b>
+        <span><span data-for="documents">教材已依標題切成一小段一小段，並轉成語意向量存在資料庫。你的問題也轉成向量，找出「意思最像」的幾段，不只是比字面。</span><span data-for="faq">把問題轉成語意向量，比對每則 FAQ「意思像不像」，不只是比字面。</span></span></div>
+      <div class="step">
+        <b><span data-for="documents">AI 只根據這些段落回答，並附出處</span><span data-for="faq">AI 只根據這些 FAQ 回答</span></b>
+        <span><span data-for="documents">資料不夠就說找不到，不會憑空編造；答案最後會告訴你是教材的哪一章。</span><span data-for="faq">資料不夠就說找不到，不會憑空編造。</span></span></div>
+      <div class="step"><b>記錄下來持續改進</b>
+        <span><span data-for="documents">沒答出來的問題會被統計，成為老師補充教材的依據。</span><span data-for="faq">沒答出來的問題會被統計，成為下一批要補的 FAQ。</span></span></div>
+    </div>
+  </section>
+
+  <section class="block" id="try">
+    <h2>網頁試問</h2>
+    <p class="sub">不用 LINE 也能試。這裡的提問不會被記錄。</p>
+    <div class="card">
+      <textarea id="q" maxlength="300" placeholder="輸入你的問題，用自己的話問就可以" aria-label="輸入你的問題"></textarea>
+      <div class="row">
+        <button class="send" id="send" type="button">送出</button>
+        <span class="muted hidden" id="samples-label">試試：</span><span class="row" style="margin:0" id="samples"></span>
+      </div>
+      <div id="result" class="hidden" aria-live="polite">
+        <div class="row" style="margin-top:16px"><b>回答</b><span class="badge" id="r-badge"></span></div>
+        <div class="answer" id="r-text"></div>
+      </div>
+      <div id="err" class="err hidden" role="alert"></div>
+    </div>
+  </section>
+
+  <section class="block hidden" id="line">
+    <h2>用 LINE 問</h2>
+    <p class="sub">手機最方便，答案底下還能按 👍／👎 告訴我們有沒有幫助。</p>
+    <div class="card line-card">
+      <img class="qr" id="qr" alt="加入 LINE 好友的 QR code" width="180" height="180">
+      <div>
+        <p style="margin-top:0"><b>掃描 QR code 加入好友</b>，直接傳訊息就能問。</p>
+        <p class="muted">輸入「選單」可以看有哪些課程。</p>
+        <a class="btn line" id="line-link" href="#" rel="noopener">在手機上直接開啟</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="kb">
+    <div data-for="documents">
+      <h2>目前收錄的教材</h2>
+      <p class="sub" id="docs-sub">載入中…</p>
+      <div id="docs-list"></div>
+    </div>
+    <div data-for="faq">
+      <h2>目前收錄的 FAQ</h2>
+      <p class="sub" id="faq-sub">載入中…</p>
+      <div class="row" id="filters" style="margin:0 0 16px"></div>
+      <div id="faq-list"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="admin" id="f-admin">管理後台</a>
+    <a href="api/docs" id="f-docs">API 文件</a>
+    <p><span data-for="documents">本服務由老師的課程教材整理而成，內容僅供參考，重要資訊請以老師公告為準。</span><span data-for="faq">本服務由課程 FAQ 整理而成，內容僅供參考，重要資訊請以老師公告為準。</span></p>
+  </div>
+</footer>
+
+<script>
+const BASE = __BASE__;
+const $ = (id) => document.getElementById(id);
+$("f-admin").href = BASE + "/admin";
+$("f-docs").href = BASE + "/api/docs";
+
+// 所有顯示資料的地方都用 textContent（不拼 HTML 字串），訪客輸入或 FAQ 內容才不會變成可執行的程式碼
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+}
+const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+async function get(path) {
+  const r = await fetch(BASE + "/api/public" + path);
+  if (!r.ok) throw new Error("載入失敗");
+  return r.json();
+}
+
+let info = null;
+
+async function init() {
+  try {
+    info = await get("/info");
+    document.body.dataset.mode = info.mode === "documents" ? "documents" : "faq";
+    document.title = info.title;
+    $("title").textContent = info.title;
+    if (info.line_add_url) {
+      $("line").classList.remove("hidden");
+      $("cta-line").classList.remove("hidden");
+      $("qr").src = BASE + "/api/public/line-qr.svg";
+      $("line-link").href = info.line_add_url;
+    }
+    if (!info.ask_enabled) {
+      $("send").disabled = true;
+      showErr("目前沒有開放網頁試問，請用 LINE 提問。");
+    }
+    $("q").maxLength = info.max_question_chars;
+    renderSamples(info.samples || []);
+    if (info.mode === "documents") await loadSections(); else await loadFaqs();
+  } catch (e) {
+    $("faq-sub").textContent = $("docs-sub").textContent = "資料載入失敗，請稍後重新整理。";
+  }
+}
+
+// ---------- 試問 ----------
+function renderSamples(list) {
+  const box = clear($("samples"));
+  $("samples-label").classList.toggle("hidden", list.length === 0);
+  for (const s of list) {
+    const c = el("button", { class: "chip", type: "button", text: s });
+    c.addEventListener("click", () => { $("q").value = s; ask(); });
+    box.append(c);
+  }
+}
+function showErr(msg) { $("err").textContent = msg; $("err").classList.remove("hidden"); }
+
+async function ask() {
+  const text = $("q").value.trim();
+  if (!text) return;
+  $("err").classList.add("hidden");
+  const btn = $("send"); btn.disabled = true; btn.textContent = "思考中…";
+  try {
+    const resp = await fetch(BASE + "/api/public/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(typeof data.detail === "string" ? data.detail : "暫時無法回答，請稍後再試。");
+    $("result").classList.remove("hidden");
+    $("r-text").textContent = data.reply;
+    const badge = $("r-badge");
+    const docs = info && info.mode === "documents";
+    badge.textContent = data.answered
+      ? (data.used_llm ? (docs ? "AI 根據教材整理" : "AI 根據 FAQ 整理") : (docs ? "教材原文" : "FAQ 標準答案"))
+      : "沒找到答案";
+    badge.className = "badge " + (data.answered ? "ok" : "warn");
+  } catch (e) { showErr(e.message); }
+  btn.disabled = !info || !info.ask_enabled; btn.textContent = "送出";
+}
+$("send").addEventListener("click", ask);
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask(); });
+
+// ---------- 收錄的教材（教材模式） ----------
+async function loadSections() {
+  const rows = await get("/sections");
+  $("docs-sub").textContent = rows.length
+    ? "共 " + info.documents + " 份教材、" + info.chunks + " 個段落。回答時會附上出處章節。"
+    : "還沒有收錄任何教材。";
+  const box = clear($("docs-list"));
+  for (const r of rows) {
+    box.append(el("div", { class: "sec" },
+      el("span", { class: "sec-title", text: r.title }),
+      r.course ? el("span", { class: "badge", text: r.course }) : null,
+      el("span", { class: "muted", text: r.chunks + " 段" }),
+    ));
+  }
+}
+
+// ---------- FAQ（舊的 FAQ 模式） ----------
+let allFaqs = [], filter = "";
+async function loadFaqs() {
+  allFaqs = await get("/faqs");
+  $("faq-sub").textContent = "共 " + allFaqs.length + " 則，點開看答案。";
+  const f = clear($("filters"));
+  const mk = (label, code) => {
+    const b = el("button", { class: "chip", type: "button", text: label, "aria-pressed": String(filter === code) });
+    b.addEventListener("click", () => { filter = code; loadFiltersAndList(); });
+    return b;
+  };
+  f.append(mk("全部", ""));
+  for (const c of info.courses) f.append(mk(c.name + "（" + c.faq_count + "）", c.code));
+  renderFaqs();
+}
+function loadFiltersAndList() {
+  for (const b of $("filters").children) b.setAttribute("aria-pressed", "false");
+  const idx = filter ? info.courses.findIndex((c) => c.code === filter) + 1 : 0;
+  $("filters").children[idx].setAttribute("aria-pressed", "true");
+  renderFaqs();
+}
+function renderFaqs() {
+  const box = clear($("faq-list"));
+  const list = allFaqs.filter((x) => !filter || x.courses.some((c) => c.code === filter));
+  if (!list.length) box.append(el("p", { class: "muted", text: "這門課還沒有 FAQ。" }));
+  for (const x of list) {
+    const tags = el("div", { class: "tags" });
+    for (const c of x.courses) tags.append(el("span", { class: "badge", text: c.name }));
+    box.append(el("details", {}, el("summary", { text: x.question }), tags, el("p", { text: x.answer })));
+  }
+}
+
+init();
+</script>
+</body>
+</html>

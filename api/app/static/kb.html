@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知識庫｜課程 FAQ 後台</title>
+<style>
+  :root {
+    --bg:#f4f6f8; --card:#ffffff; --text:#14304a; --muted:#5b6b7a; --line:#dde4ea;
+    --accent:#1b6f8f; --accent-soft:#e3f1f6; --ok:#1f8a5b; --ok-soft:#e1f4ea;
+    --warn:#b5532e; --warn-soft:#fbede4; --bad:#b5332e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#0f1b26; --card:#172736; --text:#e6eef4; --muted:#93a6b6; --line:#2a3d4d;
+      --accent:#5cb8d6; --accent-soft:#17384a; --ok:#58c996; --ok-soft:#153a2b;
+      --warn:#f0946b; --warn-soft:#41261a; --bad:#ff8a84;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  header { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  .bar { max-width:1100px; margin:0 auto; padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  h1 { font-size:18px; margin:0; flex:1 1 auto; }
+  a.badge, .badge { font-size:13px; padding:2px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent);
+    white-space:nowrap; text-decoration:none; }
+  .badge.ok { background:var(--ok-soft); color:var(--ok); }
+  .badge.warn { background:var(--warn-soft); color:var(--warn); }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 10px; }
+  .stats { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .stat b { display:block; font-size:24px; line-height:1.3; }
+  .stat span { color:var(--muted); font-size:13px; }
+  textarea, input[type=text], input[type=password], select { width:100%; font:inherit; padding:10px 12px; color:var(--text);
+    background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  textarea { min-height:70px; resize:vertical; }
+  input[type=file] { font:inherit; max-width:100%; }
+  button.btn { font:inherit; padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent);
+    color:#fff; cursor:pointer; white-space:nowrap; }
+  /* 深色模式下，實心按鈕的字要用深色；外框按鈕（ghost／danger）維持自己的顏色 */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.btn:not(.ghost):not(.danger) { color:#0f1b26; } }
+  button.btn.ghost { background:none; color:var(--accent); }
+  button.btn.danger { border-color:var(--bad); color:var(--bad); background:none; }
+  button.btn.small { padding:3px 10px; font-size:14px; }
+  button.btn:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .muted { color:var(--muted); font-size:14px; }
+  .note { font-size:14px; color:var(--warn); background:var(--warn-soft); border-radius:8px; padding:6px 10px; margin-top:8px; }
+  .okbox { font-size:14px; color:var(--ok); background:var(--ok-soft); border-radius:8px; padding:6px 10px; margin-top:8px; }
+  .reply { white-space:pre-wrap; background:var(--bg); border-radius:8px; padding:12px; border:1px solid var(--line); }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:14px; margin:0 0 12px; }
+  .flow span.step { background:var(--accent-soft); color:var(--accent); border-radius:8px; padding:3px 10px; }
+  .flow span.arrow { color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; border-top:0; font-size:13px; }
+  tr.off td { opacity:.55; }
+  .scroll { overflow-x:auto; }
+  .scroll.tall { max-height:70vh; overflow:auto; }  /* 段落很多時，表格自己捲動，不要把整頁撐得很長 */
+  .scroll.tall th { position:sticky; top:0; background:var(--card); z-index:1; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .path { word-break:break-all; }
+  .preview { color:var(--muted); font-size:14px; word-break:break-all; }
+  .progress { height:10px; background:var(--line); border-radius:5px; overflow:hidden; margin-top:8px; }
+  .progress > div { height:100%; background:var(--accent); width:0; transition:width .2s; }
+  .bar-track { height:6px; background:var(--line); border-radius:3px; margin-top:4px; position:relative; min-width:120px; }
+  .bar-fill { height:100%; border-radius:3px; background:var(--accent); }
+  .bar-fill.pass { background:var(--ok); }
+  .tick { position:absolute; top:-3px; width:2px; height:12px; background:var(--warn); }
+  .tick.soft { background:var(--muted); opacity:.6; }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--text); width:min(760px,94vw); padding:20px; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  pre.full { white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    padding:12px; max-height:55vh; overflow:auto; font:14px/1.6 ui-monospace,Menlo,Consolas,"Noto Sans TC",monospace; }
+  label { display:block; margin:10px 0 4px; font-size:14px; color:var(--muted); }
+  label.inline { display:inline-flex; gap:6px; align-items:center; margin:0; color:var(--text); }
+  .hidden { display:none !important; }
+  #login { max-width:380px; margin:12vh auto; }
+  ul.plain { margin:6px 0 0; padding-left:20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>知識庫（老師的教材）</h1>
+    <span class="badge" id="b-mode">…</span>
+    <span class="badge" id="b-vec">…</span>
+    <span class="badge" id="b-ai">…</span>
+    <a class="badge" id="eval-link" href="#">實驗（Benchmark）</a>
+    <a class="badge" id="back" href="#">← 回後台</a>
+    <button class="btn ghost small" id="logout" type="button">登出</button>
+  </div>
+</header>
+
+<main>
+  <div id="login" class="card hidden">
+    <h2>請輸入管理 token</h2>
+    <p class="muted" id="login-msg">就是 .env 裡的 ADMIN_TOKEN。</p>
+    <input type="password" id="token" autocomplete="current-password" placeholder="ADMIN_TOKEN">
+    <div class="row" style="margin-top:12px"><button class="btn" id="login-btn" type="button">登入</button></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <h2>這個系統怎麼用教材回答</h2>
+      <div class="flow">
+        <span class="step">① 上傳 md</span><span class="arrow">→</span>
+        <span class="step">② 依標題切段（chunk）</span><span class="arrow">→</span>
+        <span class="step">③ 每段算語意向量，存進資料庫</span><span class="arrow">→</span>
+        <span class="step">④ 學生提問 → 問題也轉成向量</span><span class="arrow">→</span>
+        <span class="step">⑤ 找出最相似的前 <b id="f-cand">10</b> 段</span><span class="arrow">→</span>
+        <span class="step">⑥ 過門檻的前 <b id="f-topk">3</b> 段原文交給 Gemini 回答，並附出處</span>
+      </div>
+      <p class="muted" id="mode-line"></p>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="card">
+      <h2>① 上傳教材</h2>
+      <p class="muted">選一個 UTF-8 編碼的 .md 檔。上傳後會馬上切段，接著自動計算向量（每批 50 段）。同一份內容不會重複上傳。</p>
+      <div class="row">
+        <input type="file" id="file" accept=".md,.markdown,.txt">
+        <select id="course" style="width:auto;min-width:180px"><option value="">（不指定課程）</option></select>
+        <label class="inline"><input type="checkbox" id="replace"> 取代同名舊版</label>
+        <button class="btn" id="upload-btn" type="button">上傳並切段</button>
+      </div>
+      <div id="up-msg"></div>
+      <div class="progress hidden" id="prog"><div id="prog-bar"></div></div>
+      <p class="muted hidden" id="prog-text"></p>
+    </div>
+
+    <div class="card">
+      <h2>文件</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>#</th><th>檔名</th><th>課程</th><th>段落（啟用／全部）</th><th>已算向量</th><th>上傳時間</th><th></th></tr></thead>
+        <tbody id="doc-rows"></tbody>
+      </table></div>
+      <p class="muted hidden" id="doc-empty">還沒有教材。先在上面上傳一份 md；上傳之前，機器人用的是舊的 FAQ。</p>
+    </div>
+
+    <div class="card hidden" id="chunk-card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0" id="chunk-title">段落</h2>
+        <input type="text" id="chunk-filter" placeholder="搜尋標題或內容…" style="max-width:260px">
+      </div>
+      <p class="muted">每一段都記得自己在原文的標題路徑和行號。取消勾選＝停用（機器人不會用到，例如只給老師看的內容），向量不用重算。</p>
+      <div class="scroll tall"><table>
+        <thead><tr><th>啟用</th><th>#</th><th>標題路徑</th><th>行號</th><th>字數</th><th>內容預覽</th><th></th></tr></thead>
+        <tbody id="chunk-rows"></tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h2>② 問問看（看得見檢索的過程，不會寫入對話紀錄）</h2>
+      <textarea id="q" placeholder="輸入一個學生可能會問的問題，例如：怎麼安裝 FastAPI？"></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" id="ask-btn" type="button">送出</button></div>
+      <div id="ask-result" class="hidden" style="margin-top:14px">
+        <div class="row"><b>機器人會這樣回覆</b><span class="badge" id="r-method"></span><span class="badge" id="r-llm"></span></div>
+        <div class="reply" id="r-reply" style="margin-top:8px"></div>
+        <div id="r-notes"></div>
+        <h2 style="margin-top:16px">向量檢索的結果（前 N 名候選）</h2>
+        <p class="muted" id="r-hint"></p>
+        <div class="scroll"><table>
+          <thead><tr><th>名次</th><th>出處</th><th>行號</th><th>相似度</th><th>有沒有交給 Gemini</th><th></th></tr></thead>
+          <tbody id="r-rows"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlg-title">段落全文</h2>
+  <p class="muted" id="dlg-meta"></p>
+  <pre class="full" id="dlg-text"></pre>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="btn ghost" id="dlg-close" type="button">關閉</button>
+  </div>
+</dialog>
+
+<script>
+const BASE = __BASE__;
+const $ = (id) => document.getElementById(id);
+let token = "";
+try { token = sessionStorage.getItem("admin-token") || ""; } catch (e) {}  // 和 /admin 共用，登入過就不用再輸入
+
+// 所有顯示資料的地方都用 textContent（不拼 HTML 字串），教材與使用者輸入的內容才不會變成可執行的程式碼
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+}
+const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+$("back").href = BASE + "/admin";
+$("eval-link").href = BASE + "/admin/eval";
+
+function showLogin(msg) {
+  show("login", true); show("app", false);
+  $("login-msg").textContent = msg || "就是 .env 裡的 ADMIN_TOKEN。";
+}
+
+async function api(path, opt = {}) {
+  const resp = await fetch(BASE + "/api" + path, {
+    ...opt,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token, ...(opt.headers || {}) },
+  });
+  if (resp.status === 401 || resp.status === 503) {
+    const d = await resp.json().catch(() => ({}));
+    showLogin(d.detail || "需要登入");
+    throw new Error("auth");
+  }
+  if (resp.status === 204) return null;
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(typeof data.detail === "string" ? data.detail : "操作失敗（" + resp.status + "）");
+  return data;
+}
+const fail = (e) => { if (e.message !== "auth") alert(e.message); };
+
+// ---------- 狀態 ----------
+let status = null;
+async function loadStatus() {
+  status = await api("/knowledge/status");
+  const s = status;
+  const docs = s.mode === "documents";
+  $("b-mode").textContent = docs ? "機器人：只根據教材回答" : "機器人：用舊的 FAQ 回答";
+  $("b-mode").className = "badge " + (docs ? "ok" : "warn");
+  const pg = s.vector.backend === "pgvector";
+  $("b-vec").textContent = "向量引擎：" + (pg ? "pgvector" + (s.vector.index ? "（" + s.vector.index.toUpperCase() + " 索引）" : "") : "Python");
+  $("b-vec").className = "badge " + (pg ? "ok" : "");
+  $("b-vec").title = pg ? "" : s.vector.reason;
+  $("b-ai").textContent = s.ai_enabled ? "Gemini 已啟用" : "Gemini 未啟用（只能用關鍵字比對）";
+  $("b-ai").className = "badge " + (s.ai_enabled ? "ok" : "warn");
+  $("f-cand").textContent = s.candidates; $("f-topk").textContent = s.top_k;
+  $("mode-line").textContent = docs
+    ? "目前有 " + s.chunks + " 段啟用中的教材，機器人只根據它們回答；舊的 FAQ 資料還在，但不會被用來回答。"
+    : "還沒有啟用中的教材段落，機器人目前用舊的 FAQ 回答。上傳教材後會自動改成根據教材回答。";
+  const items = [
+    ["文件", s.documents], ["啟用中的段落", s.chunks + " / " + s.chunks_total], ["已算向量", s.chunks_embedded + " / " + s.chunks],
+    ["回答門檻（cosine）", s.thresholds.answer], ["建議門檻", s.thresholds.suggest],
+    ["向量模型", s.embed_model + "（" + s.embed_dim + " 維）"],
+  ];
+  const box = clear($("stats"));
+  for (const [label, v] of items) box.append(el("div", { class: "stat" }, el("b", { text: String(v), style: "font-size:" + (String(v).length > 12 ? "15px" : "24px") }), el("span", { text: label })));
+}
+
+// ---------- 課程選單 ----------
+async function loadCourses() {
+  try {
+    const courses = await (await fetch(BASE + "/api/courses")).json();
+    const sel = $("course");
+    for (const c of courses) sel.append(el("option", { value: c.code, text: c.code + "　" + c.name }));
+  } catch (e) {}
+}
+
+// ---------- 上傳 ----------
+let lastFrac = 0;
+function setProgress(frac, text) {
+  lastFrac = Math.max(0, Math.min(1, frac));
+  show("prog", true); show("prog-text", true);
+  $("prog-bar").style.width = Math.round(lastFrac * 100) + "%";
+  $("prog-text").textContent = text;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Gemini 回「太快／額度用完／忙碌」時（429、503）：免費額度常常一分鐘算不完一整份教材，等一下自動繼續，不要直接報錯
+const BUSY = /\b(429|503)\b|RESOURCE_EXHAUSTED|UNAVAILABLE/;
+const MAX_WAITS = 8, WAIT_SECONDS = 30;
+
+async function embedDocument(id, reset) {
+  let first = true, waits = 0;
+  for (;;) {
+    let r;
+    try {
+      r = await api("/documents/" + id + "/embed?limit=50" + (reset && first ? "&reset=true" : ""), { method: "POST" });
+    } catch (e) {
+      if (e.message === "auth" || !BUSY.test(e.message) || waits >= MAX_WAITS) throw e;
+      waits++;
+      for (let s = WAIT_SECONDS; s > 0; s--) {
+        setProgress(lastFrac, "Gemini 要求放慢速度（額度限制或忙碌），" + s + " 秒後自動繼續…（第 " + waits + "／" + MAX_WAITS + " 次等待，可以先去做別的事）");
+        await sleep(1000);
+      }
+      continue;
+    }
+    first = false;
+    setProgress(r.total ? (r.total - r.remaining) / r.total : 1, "計算向量：" + (r.total - r.remaining) + " / " + r.total + " 段");
+    if (!r.remaining || !r.updated) return r;
+  }
+}
+
+async function refreshAll() { await Promise.all([loadStatus(), loadDocs()]); if (openDoc) loadChunks(openDoc); }
+
+$("upload-btn").addEventListener("click", async () => {
+  const f = $("file").files[0];
+  const msg = clear($("up-msg"));
+  if (!f) { msg.append(el("div", { class: "note", text: "請先選一個 .md 檔。" })); return; }
+  const btn = $("upload-btn"); btn.disabled = true; btn.textContent = "上傳中…";
+  show("prog", false); show("prog-text", false);
+  try {
+    const params = new URLSearchParams({ filename: f.name });
+    if ($("course").value) params.set("course", $("course").value);
+    if ($("replace").checked) params.set("replace", "true");
+    const d = await api("/documents?" + params, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f });
+    let text = "已存入「" + d.filename + "」，切成 " + d.chunks + " 段。";
+    if (d.replaced) text += "（已取代舊版）";
+    msg.append(el("div", { class: "okbox", text }));
+    if (d.empty_sections.length) {
+      const ul = el("ul", { class: "plain" });
+      for (const p of d.empty_sections) ul.append(el("li", { text: p }));
+      msg.append(el("div", { class: "note" }, "這些章節只有標題、沒有內容，沒有產生段落（老師的教材可能還沒寫完）：", ul));
+    }
+    for (const w of d.warnings) msg.append(el("div", { class: "note", text: w }));
+    $("file").value = "";
+    await refreshAll();
+    try {
+      await embedDocument(d.document_id, false);
+      msg.append(el("div", { class: "okbox", text: "向量計算完成，機器人已經可以根據這份教材回答。" }));
+    } catch (e) {
+      if (e.message === "auth") throw e;
+      msg.append(el("div", { class: "note", text: "教材已經存好，但向量還沒算完：" + e.message + "。排除問題後，到下面的文件列表按「計算向量」接著算。" }));
+    }
+  } catch (e) { if (e.message !== "auth") msg.append(el("div", { class: "note", text: e.message })); }  // 錯誤只顯示在上傳區塊，不再跳出視窗
+  btn.disabled = false; btn.textContent = "上傳並切段";
+  refreshAll().catch(() => {});
+});
+
+// ---------- 文件 ----------
+let openDoc = null;
+async function loadDocs() {
+  const docs = await api("/documents");
+  const body = clear($("doc-rows"));
+  show("doc-empty", docs.length === 0);
+  for (const d of docs) {
+    const all = d.embedded === d.chunks;
+    const view = el("button", { class: "btn ghost small", type: "button", text: "看段落" });
+    view.addEventListener("click", () => { openDoc = d.document_id; loadChunks(d.document_id); });
+    const emb = el("button", { class: "btn ghost small", type: "button", text: all ? "全部重算" : "計算向量" });
+    emb.addEventListener("click", async () => {
+      if (all && !confirm("確定要把這份文件的向量全部清掉重算嗎？（換了 embedding 模型或維度時才需要）")) return;
+      emb.disabled = true;
+      try { await embedDocument(d.document_id, all); await refreshAll(); } catch (e) { fail(e); }
+      emb.disabled = false;
+    });
+    const del = el("button", { class: "btn danger small", type: "button", text: "刪除" });
+    del.addEventListener("click", async () => {
+      if (!confirm("確定刪除「" + d.filename + "」？它的所有段落、向量，以及這些段落在對話紀錄裡的檢索結果都會一起刪掉，無法復原。")) return;
+      try { await api("/documents/" + d.document_id, { method: "DELETE" }); if (openDoc === d.document_id) { openDoc = null; show("chunk-card", false); } await refreshAll(); } catch (e) { fail(e); }
+    });
+    body.append(el("tr", {},
+      el("td", { class: "num", text: String(d.document_id) }),
+      el("td", { class: "path", text: d.filename }),
+      el("td", { text: d.course ? d.course.name : "—" }),
+      el("td", { class: "num", text: d.active + " / " + d.chunks }),
+      el("td", { class: "num", text: (all ? "✔ " : "") + d.embedded + " / " + d.chunks }),
+      el("td", { class: "muted", text: d.uploaded_at ? d.uploaded_at.replace("T", " ").slice(0, 16) : "" }),
+      el("td", {}, el("div", { class: "row" }, view, emb, del)),
+    ));
+  }
+}
+
+// ---------- 段落 ----------
+let chunkRows = [];
+async function loadChunks(id) {
+  const d = await api("/documents/" + id + "?limit=2000").catch((e) => { fail(e); return null; });
+  if (!d) return;
+  chunkRows = d.chunk_list;
+  $("chunk-title").textContent = "「" + d.filename + "」的段落（" + d.chunks + " 段，切段設定 max=" + d.chunk_params.max_chars +
+    " / overlap=" + d.chunk_params.overlap_chars + " / min=" + d.chunk_params.min_chars + "）";
+  show("chunk-card", true);
+  renderChunks();
+}
+
+function renderChunks() {
+  const q = $("chunk-filter").value.trim().toLowerCase();
+  const body = clear($("chunk-rows"));
+  for (const c of chunkRows) {
+    if (q && !(c.path.join(" ").toLowerCase().includes(q) || c.preview.toLowerCase().includes(q))) continue;
+    const on = el("input", { type: "checkbox", title: "取消勾選＝停用這一段" });
+    on.checked = c.is_active;
+    const tr = el("tr", { class: c.is_active ? "" : "off" });
+    on.addEventListener("change", async () => {
+      on.disabled = true;
+      try {
+        const r = await api("/chunks/" + c.chunk_id, { method: "PATCH", body: JSON.stringify({ is_active: on.checked }) });
+        c.is_active = r.is_active; tr.className = r.is_active ? "" : "off";
+        loadStatus().catch(() => {}); loadDocs().catch(() => {});
+      } catch (e) { on.checked = c.is_active; fail(e); }
+      on.disabled = false;
+    });
+    const full = el("button", { class: "btn ghost small", type: "button", text: "全文" });
+    full.addEventListener("click", () => openChunk(c.chunk_id));
+    tr.append(
+      el("td", {}, on),
+      el("td", { class: "num", text: String(c.chunk_index) }),
+      el("td", { class: "path", text: c.path.join(" › ") + (c.has_code ? "　〈含程式碼〉" : "") }),
+      el("td", { class: "num", text: c.start_line + "–" + c.end_line }),
+      el("td", { class: "num", text: String(c.char_count) }),
+      el("td", { class: "preview", text: c.preview + (c.has_embedding ? "" : "　（還沒算向量）") }),
+      el("td", {}, full),
+    );
+    body.append(tr);
+  }
+}
+$("chunk-filter").addEventListener("input", renderChunks);
+
+async function openChunk(id) {
+  try {
+    const c = await api("/chunks/" + id);
+    $("dlg-title").textContent = c.label;
+    $("dlg-meta").textContent = c.document + "　第 " + c.start_line + "–" + c.end_line + " 行　" + c.char_count + " 字";
+    $("dlg-text").textContent = c.text;
+    $("dlg").showModal();
+  } catch (e) { fail(e); }
+}
+$("dlg-close").addEventListener("click", () => $("dlg").close());
+
+// ---------- 問問看 ----------
+function scoreBar(score, passAt, suggestAt) {
+  const pct = Math.max(0, Math.min(1, score)) * 100;
+  const track = el("div", { class: "bar-track" });
+  track.append(el("div", { class: "bar-fill" + (score >= passAt ? " pass" : ""), style: "width:" + pct + "%" }));
+  track.append(el("div", { class: "tick soft", style: "left:" + suggestAt * 100 + "%", title: "建議門檻 " + suggestAt }));
+  track.append(el("div", { class: "tick", style: "left:" + passAt * 100 + "%", title: "回答門檻 " + passAt }));
+  return track;
+}
+
+async function ask() {
+  const text = $("q").value.trim();
+  if (!text) return;
+  const btn = $("ask-btn"); btn.disabled = true; btn.textContent = "思考中…";
+  try {
+    const r = await api("/ask", { method: "POST", body: JSON.stringify({ text }) });
+    show("ask-result", true);
+    $("r-reply").textContent = r.reply;
+    $("r-method").textContent = r.method === "rag" ? "向量檢索（RAG）" : r.method === "lexical" ? "備用：關鍵字比對" : "舊的 FAQ 關鍵字比對";
+    $("r-llm").textContent = r.answered ? (r.used_llm ? "Gemini 根據原文回答" : "直接顯示教材原文") : "沒找到答案";
+    $("r-llm").className = "badge " + (r.answered ? "ok" : "warn");
+    const notes = clear($("r-notes"));
+    for (const n of r.notes) notes.append(el("div", { class: "note", text: n }));
+
+    const rows = clear($("r-rows"));
+    if (r.source !== "documents") {
+      $("r-hint").textContent = "目前還沒有教材（或 KNOWLEDGE_MODE=faq），這次是用舊的 FAQ 回答，沒有教材段落的檢索結果。";
+      return;
+    }
+    $("r-hint").textContent = r.method === "lexical"
+      ? "這次沒有用到向量（Gemini 不可用或還沒算向量），分數是關鍵字涵蓋率（0～1），不是 cosine 相似度。"
+      : "相似度（cosine）越高越像。綠色＝達到回答門檻 " + r.thresholds.answer + "；橘色刻度是回答門檻，灰色刻度是建議門檻 " + r.thresholds.suggest +
+        "。向量引擎：" + r.vector_backend + "。";
+    if (!r.chunks.length) rows.append(el("tr", {}, el("td", { colspan: "6", class: "muted", text: "沒有任何候選段落" })));
+    for (const c of r.chunks) {
+      const full = el("button", { class: "btn ghost small", type: "button", text: "全文" });
+      full.addEventListener("click", () => openChunk(c.chunk_id));
+      rows.append(el("tr", {},
+        el("td", { class: "num", text: String(c.rank) }),
+        el("td", { class: "path", text: c.path || c.document }),
+        el("td", { class: "num", text: c.lines }),
+        el("td", {}, el("div", { class: "num", text: c.score.toFixed(3) }), scoreBar(c.score, r.thresholds.answer, r.thresholds.suggest)),
+        el("td", {}, c.used ? el("span", { class: "badge ok", text: "✔ 是" }) : el("span", { class: "muted", text: "—" })),
+        el("td", {}, full),
+      ));
+    }
+  } catch (e) { fail(e); }
+  btn.disabled = false; btn.textContent = "送出";
+}
+$("ask-btn").addEventListener("click", ask);
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask(); });
+
+// ---------- 登入 ----------
+async function start() {
+  show("login", false); show("app", true);
+  try { await refreshAll(); } catch (e) { fail(e); }
+}
+$("login-btn").addEventListener("click", () => {
+  token = $("token").value.trim();
+  try { sessionStorage.setItem("admin-token", token); } catch (e) {}
+  start();
+});
+$("token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("login-btn").click(); });
+$("logout").addEventListener("click", () => {
+  token = ""; try { sessionStorage.removeItem("admin-token"); } catch (e) {}
+  showLogin();
+});
+
+loadCourses();
+if (token) start(); else showLogin();
+</script>
+</body>
+</html>
