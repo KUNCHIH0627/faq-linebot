@@ -243,6 +243,15 @@ function renderSamples(list) {
 }
 function showErr(msg) { $("err").textContent = msg; $("err").classList.remove("hidden"); }
 
+function clearAsk() {
+  if ($("send").textContent === "思考中…") return;
+  $("q").value = "";
+  $("r-text").textContent = "";
+  $("result").classList.add("hidden");
+  if (!info || info.ask_enabled) $("err").classList.add("hidden");
+  $("q").focus();
+}
+
 async function ask() {
   const text = $("q").value.trim();
   if (!text) return;
@@ -266,7 +275,10 @@ async function ask() {
   btn.disabled = !info || !info.ask_enabled; btn.textContent = "送出";
 }
 $("send").addEventListener("click", ask);
-$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask(); });
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") clearAsk();
+  else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask();
+});
 
 // ---------- 收錄的教材（教材模式） ----------
 async function loadSections() {
