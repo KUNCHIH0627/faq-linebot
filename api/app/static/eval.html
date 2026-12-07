@@ -88,6 +88,27 @@
   .q { word-break:break-word; }
   .expected { color:var(--muted); font-size:13px; word-break:break-all; }
   .nowrap { white-space:nowrap; }
+  /* 切段沙盒：勾選表 */
+  table.pick td, table.pick th { text-align:center; }
+  table.pick th:first-child, table.pick td:first-child { text-align:left; white-space:nowrap; }
+  table.pick label.inline { justify-content:center; font-variant-numeric:tabular-nums; }
+  .badge.sbx { background:var(--ok-soft); color:var(--ok); }
+  /* 切法比較長條圖 */
+  .chart-row { display:grid; grid-template-columns:96px minmax(120px,1fr) auto; gap:10px; align-items:center; margin:10px 0; }
+  .chart-label { font-weight:700; font-size:18px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .chart-label small { display:block; font-weight:400; font-size:12px; color:var(--muted); }
+  .chart-track { height:30px; background:var(--line); border-radius:8px; overflow:hidden; }
+  .chart-fill { height:100%; background:var(--accent); border-radius:8px; display:flex; align-items:center; justify-content:flex-end;
+    padding-right:10px; color:#fff; font-weight:700; font-size:15px; font-variant-numeric:tabular-nums; min-width:56px; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chart-fill { color:#0f1b26; } }
+  .chart-fill.best { background:var(--ok); }
+  .chips { display:flex; gap:6px; }
+  .chip { font-size:13px; padding:3px 8px; border-radius:6px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .chip.r { background:var(--accent-soft); color:var(--accent); }
+  .chip.p { background:var(--warn-soft); color:var(--warn); }
+  table.wide { min-width:1250px; }  /* 歷次比較欄位多：寧可左右捲動，也不要把文字擠成一個字一行 */
+  .bestline { margin-top:12px; text-align:center; font-weight:700; font-size:18px; color:var(--ok); background:var(--ok-soft);
+    border:1px solid var(--ok); border-radius:10px; padding:10px; }
 </style>
 </head>
 <body>
@@ -117,7 +138,7 @@
         <span class="step">① 上傳題庫 CSV</span><span class="arrow">→</span>
         <span class="step">② 每一題都走和機器人一樣的檢索</span><span class="arrow">→</span>
         <span class="step">③ 看正確段落排第幾名</span><span class="arrow">→</span>
-        <span class="step">④ 算出 Recall、MRR、最好的門檻</span><span class="arrow">→</span>
+        <span class="step">④ 算出 Recall、MRR、Precision、最好的門檻</span><span class="arrow">→</span>
         <span class="step">⑤ 改設定後再跑一次，和之前比較</span>
       </div>
       <p class="muted">同一份題庫建好後不要再改題目（要改就用新名稱另存，例如 _v2），不同次的分數才能互相比較。
@@ -152,6 +173,51 @@
       </div>
       <div class="row" style="margin-top:12px"><button class="btn" id="run-btn" type="button">開始跑分</button>
         <span class="muted" id="run-msg"></span></div>
+    </div>
+
+    <!-- ②-2 切段沙盒 -->
+    <div class="card">
+      <h2>②-2 切段實驗（沙盒）</h2>
+      <p class="muted">用不同的「段落大小／重疊」把教材<b>另外切一份</b>、算向量，再用上面選的題庫跑分。
+        <b>正式知識庫完全不會被改動</b>，LINE 照常運作。每一組跑完都會出現在下面的「歷次比較」和「⑤ 切法比較」。</p>
+      <div class="flow">
+        <span class="step">教材原文</span><span class="arrow">→</span>
+        <span class="step">用這組參數重新切段</span><span class="arrow">→</span>
+        <span class="step">每段算向量</span><span class="arrow">→</span>
+        <span class="step">每題找最像的前 10 段</span><span class="arrow">→</span>
+        <span class="step">Recall、Precision、Weighted Score</span>
+      </div>
+      <label>要比較哪些切法（段落大小／重疊字數）</label>
+      <div class="scroll">
+        <table class="pick">
+          <thead><tr id="pick-head"><th>段落大小 →</th></tr></thead>
+          <tbody id="pick-body"></tbody>
+        </table>
+      </div>
+      <p class="muted">重疊只用在「一個章節太長、被切成好幾段」的時候，相鄰兩段會重複這麼多字，避免答案剛好被切斷；重疊必須小於段落大小的一半。
+        小於 <span id="min-chars">200</span> 字的短段落會和相鄰段合併（目前的設定，但不超過段落大小的 1/4）。</p>
+      <div class="grid2">
+        <div>
+          <label>怎麼判斷「找到的是正確段落」</label>
+          <label class="inline"><input type="radio" name="match" value="lines" checked> 行號（建議）：題目 note 要寫答案的行號，例如 web.md L1115-1153</label>
+          <label class="inline" style="margin-top:6px"><input type="radio" name="match" value="text"> 標題文字：和一般跑分一樣，看 expected</label>
+        </div>
+        <div><label for="sbx-note">備註（選填）</label><input type="text" id="sbx-note" maxlength="150" placeholder="例如：題庫 v2 第一次比較"></div>
+      </div>
+      <p class="muted">為什麼建議用行號：切得很小時，expected 那段文字可能剛好被切成兩半，明明找對了卻判成找錯，小段落會被不公平地扣分。
+        原文的行號不管怎麼切都不會變。</p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="sbx-btn" type="button">開始沙盒實驗</button>
+        <button class="btn danger hidden" id="sbx-cancel" type="button">取消</button>
+        <span class="muted" id="sbx-msg"></span>
+      </div>
+      <div id="sbx-progress" class="hidden">
+        <p id="sbx-stage" style="margin:10px 0 0"></p>
+        <div class="progress"><div id="sbx-bar"></div></div>
+        <p class="muted" id="sbx-sub" style="margin:4px 0 0"></p>
+      </div>
+      <p class="muted">每一組都要把整份教材重新算一次向量，段落越小、段數越多就越久，可能要等幾分鐘。可以先離開這頁，回來會接著顯示進度。
+        比較切法時，<b>目前的切法（例如 800／200）也要用沙盒跑一次</b>當基準線，大家在同樣的條件下比。</p>
     </div>
 
     <!-- ③ 結果 -->
@@ -205,15 +271,30 @@
     <!-- ④ 歷次比較 -->
     <div class="card">
       <h2>④ 歷次比較</h2>
-      <p class="muted">只列出上面選的那份題庫。每一欄最好的數字會用綠色標出來，點「看」可以打開那一次的完整結果。</p>
+      <p class="muted">只列出上面選的那份題庫。每一欄最好的數字會用綠色標出來，點「看」可以打開那一次的完整結果。
+        切法欄有「沙盒」標記的是沙盒跑出來的（教材另外切、精確比對），和一般跑分的條件不同，比較時不要混在一起看。
+        Weighted ＝ 0.6 × Recall@3 ＋ 0.4 × Precision@3。</p>
       <div class="scroll">
-        <table>
-          <thead><tr><th class="num">#</th><th>時間</th><th>備註</th><th>向量模型</th><th class="num">門檻</th>
+        <table class="wide">
+          <thead><tr><th class="num">#</th><th>時間</th><th>備註</th><th>切法</th><th>向量模型</th><th class="num">門檻</th>
             <th class="num">Recall@1</th><th class="num">Recall@3</th><th class="num">Recall@10</th><th class="num">MRR</th>
+            <th class="num">Precision@3</th><th class="num">Weighted</th>
             <th class="num">準確率</th><th class="num">建議門檻</th><th></th></tr></thead>
           <tbody id="runs"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- ⑤ 切法比較 -->
+    <div class="card">
+      <h2>⑤ 切法比較（依 Weighted Score 排序）</h2>
+      <p class="muted">只比較沙盒跑出來的結果。同一種切法跑過好幾次時，只顯示最新的一次。
+        R＝Recall@3（交給 LLM 的段落裡有沒有正確段落），P＝Precision@3（交給 LLM 的段落有幾成是正確的），長條的長度是 0～1 的分數。</p>
+      <label class="inline">判斷方式 <select id="chart-match" style="width:auto">
+        <option value="lines">行號</option><option value="text">標題文字</option></select></label>
+      <div id="chart" style="margin-top:8px"></div>
+      <div id="chart-best" class="bestline hidden"></div>
+      <p class="muted" id="chart-note"></p>
     </div>
   </div>
 </main>
@@ -278,6 +359,7 @@ async function loadStatus() {
   const s = await api("/knowledge/status");
   $("b-model").textContent = "向量模型：" + s.embed_model;
   $("b-threshold").textContent = "目前門檻：" + s.thresholds.answer;
+  if (s.chunk_params) $("min-chars").textContent = String(s.chunk_params.min_chars);
 }
 
 // ───────── ① 題庫 ─────────
@@ -374,14 +456,17 @@ function renderResult(r) {
   const st = r.settings;
   const docs = (st.documents || []).map((d) => d.filename + "（" + d.chunks + " 段，max=" + d.chunk_params.max_chars +
     "、overlap=" + d.chunk_params.overlap_chars + "、min=" + d.chunk_params.min_chars + "）").join("；");
+  const how = r.sandbox ? "沙盒：教材另外切、精確比對，用" + (r.match === "lines" ? "行號" : "標題文字") + "判斷正確段落" : st.vector_backend;
   $("result-settings").textContent = when(r.created_at) + "｜向量模型 " + st.embed_model + "（" + st.embed_dim + " 維，" +
-    st.vector_backend + "）｜候選前 " + st.k + " 名、交給 LLM " + st.top_k + " 段｜門檻 " + st.threshold + "｜教材：" + (docs || "無");
+    how + "）｜候選前 " + st.k + " 名、交給 LLM " + st.top_k + " 段｜門檻 " + st.threshold + "｜教材：" + (docs || "無");
 
   const cards = [
     ["Recall@1", pct(r.recall_at_1), "正確段落排第 1 名"],
     ["Recall@" + st.top_k, pct(r.recall_at_top_k), "正確段落有交給 LLM"],
     ["Recall@" + st.k, pct(r.recall_at_k), "前 " + st.k + " 名找得到"],
     ["MRR", fix(r.mrr), "越接近 1 越好"],
+    ["Precision@" + st.top_k, fix(r.precision_at_top_k), "交給 LLM 的段落有幾成是對的"],
+    ["Weighted Score", fix(r.weighted_score), "0.6×Recall + 0.4×Precision"],
     ["準確率", pct(r.accuracy_at_threshold), "用當時的門檻 " + st.threshold],
     ["建議門檻", fix(r.best_threshold, 2), "準確率可到 " + pct(r.best_accuracy)],
   ];
@@ -452,10 +537,11 @@ async function downloadCsv() {
 // ───────── ④ 歷次比較 ─────────
 async function loadRuns() {
   const body = clear($("runs"));
-  if (selectedSet == null) { body.append(el("tr", {}, el("td", { colspan: "12", class: "muted", text: "先選一份題庫。" }))); return; }
+  if (selectedSet == null) { body.append(el("tr", {}, el("td", { colspan: "15", class: "muted", text: "先選一份題庫。" }))); renderChart([]); return; }
   const runs = await api("/eval/runs?set_id=" + selectedSet);
-  if (!runs.length) { body.append(el("tr", {}, el("td", { colspan: "12", class: "muted", text: "這份題庫還沒跑過分。" }))); return; }
-  const keys = ["recall_at_1", "recall_at_top_k", "recall_at_k", "mrr", "accuracy_at_threshold"];
+  renderChart(runs);
+  if (!runs.length) { body.append(el("tr", {}, el("td", { colspan: "15", class: "muted", text: "這份題庫還沒跑過分。" }))); return; }
+  const keys = ["recall_at_1", "recall_at_top_k", "recall_at_k", "mrr", "precision_at_top_k", "weighted_score", "accuracy_at_threshold"];
   const best = {};
   for (const k of keys) best[k] = Math.max(...runs.map((r) => (r[k] == null ? -1 : r[k])));
   const cell = (r, k, f) => el("td", { class: "num" + (runs.length > 1 && r[k] != null && r[k] === best[k] ? " best" : ""), text: f(r[k]) });
@@ -466,9 +552,13 @@ async function loadRuns() {
     del.addEventListener("click", () => deleteRun(r));
     body.append(el("tr", { class: current && current.run_id === r.run_id ? "current" : "" },
       el("td", { class: "num", text: String(r.run_id) }), el("td", { class: "num", text: when(r.created_at) }),
-      el("td", { text: r.note || "" }), el("td", { class: "path", text: r.settings.embed_model || "" }),
+      el("td", { text: r.note || "" }),
+      el("td", { class: "nowrap" }, document.createTextNode(r.chunking + " "),
+        r.sandbox ? el("span", { class: "badge sbx", text: "沙盒・" + (r.match === "lines" ? "行號" : "文字") }) : null),
+      el("td", { class: "nowrap", text: r.settings.embed_model || "" }),
       el("td", { class: "num", text: String(r.settings.threshold) }),
       cell(r, "recall_at_1", pct), cell(r, "recall_at_top_k", pct), cell(r, "recall_at_k", pct), cell(r, "mrr", fix),
+      cell(r, "precision_at_top_k", fix), cell(r, "weighted_score", fix),
       cell(r, "accuracy_at_threshold", pct), el("td", { class: "num", text: fix(r.best_threshold, 2) }),
       el("td", {}, el("div", { class: "row" }, view, del))));
   }
@@ -485,6 +575,122 @@ async function deleteRun(r) {
   } catch (e) { fail(e); }
 }
 
+// ───────── ②-2 切段沙盒 ─────────
+const SIZES = [200, 400, 600, 800, 1000, 1200];
+const OVERLAPS = [["不重疊", () => 0], ["重疊 25%", (size) => size / 4]];
+const DEFAULT_PICK = new Set(["200/0", "200/50", "400/0", "400/100", "800/0", "800/200", "1200/0", "1200/300"]);
+function renderPicker() {
+  const head = $("pick-head");
+  for (const size of SIZES) head.append(el("th", { class: "num", text: String(size) }));
+  const body = clear($("pick-body"));
+  for (const [name, overlapOf] of OVERLAPS) {
+    const tr = el("tr", {}, el("td", { text: name }));
+    for (const size of SIZES) {
+      const overlap = overlapOf(size);
+      const key = size + "/" + overlap;
+      const box = el("input", { type: "checkbox", "data-size": String(size), "data-overlap": String(overlap) });
+      box.checked = DEFAULT_PICK.has(key);
+      tr.append(el("td", {}, el("label", { class: "inline" }, box, document.createTextNode(key))));
+    }
+    body.append(tr);
+  }
+}
+function pickedConfigs() {
+  return [...$("pick-body").querySelectorAll("input[type=checkbox]:checked")].map((b) => ({
+    max_chars: Number(b.getAttribute("data-size")), overlap_chars: Number(b.getAttribute("data-overlap")),
+  }));
+}
+let pollTimer = null;
+async function startSandbox() {
+  if (selectedSet == null) { $("sbx-msg").textContent = "先在上面選一份題庫。"; return; }
+  const configs = pickedConfigs();
+  if (!configs.length) { $("sbx-msg").textContent = "請至少勾一組切法。"; return; }
+  const match = document.querySelector("input[name=match]:checked").value;
+  $("sbx-btn").disabled = true; $("sbx-msg").textContent = "";
+  try {
+    const job = await api("/eval/sets/" + selectedSet + "/sandbox", {
+      method: "POST", body: JSON.stringify({ configs, match, note: $("sbx-note").value.trim() || null }),
+    });
+    showJob(job);
+    pollJob(job.job_id);
+  } catch (e) { $("sbx-msg").textContent = e.message === "auth" ? "" : e.message; $("sbx-btn").disabled = false; }
+}
+function showJob(j) {
+  const running = j.status === "queued" || j.status === "running";
+  show("sbx-progress", true); show("sbx-cancel", running);
+  $("sbx-btn").disabled = running;
+  const cfg = j.configs[Math.min(j.index, j.configs.length - 1)];
+  const label = cfg ? cfg.max_chars + "／" + cfg.overlap_chars : "";
+  if (running) {
+    $("sbx-stage").textContent = "第 " + (j.index + 1) + "／" + j.count + " 組（" + label + "）：" + j.stage;
+    $("sbx-bar").style.width = (j.total ? Math.round((j.done / j.total) * 100) : 0) + "%";
+    $("sbx-sub").textContent = (j.total ? "教材向量 " + j.done + "／" + j.total + " 段｜" : "") +
+      "已完成 " + j.run_ids.length + " 組｜已經跑了 " + Math.round(j.elapsed_seconds) + " 秒";
+  } else {
+    $("sbx-bar").style.width = "100%";
+    const what = { done: "全部完成", cancelled: "已取消", error: "失敗：" + (j.error || "") }[j.status] || j.status;
+    $("sbx-stage").textContent = "沙盒工作 #" + j.job_id + "（" + j.set_name + "）" + what;
+    $("sbx-sub").textContent = "完成 " + j.run_ids.length + "／" + j.count + " 組，花了 " + Math.round(j.elapsed_seconds) + " 秒。結果在下面的歷次比較和切法比較。";
+  }
+}
+function pollJob(id) {
+  clearTimeout(pollTimer);
+  let seen = -1;
+  const tick = async () => {
+    try {
+      const j = await api("/eval/sandbox/jobs/" + id);
+      showJob(j);
+      if (j.run_ids.length !== seen) { seen = j.run_ids.length; if (seen > 0) { await loadSets(); await loadRuns(); } }
+      if (j.status === "queued" || j.status === "running") pollTimer = setTimeout(tick, 1500);
+    } catch (e) { $("sbx-msg").textContent = e.message === "auth" ? "" : e.message; $("sbx-btn").disabled = false; }
+  };
+  tick();
+}
+async function cancelSandbox() {
+  try { const j = await api("/eval/sandbox/jobs/latest"); if (j) showJob(await api("/eval/sandbox/jobs/" + j.job_id + "/cancel", { method: "POST" })); }
+  catch (e) { fail(e); }
+}
+async function resumeSandbox() {   // 重新整理頁面時，接回還在跑的沙盒
+  const j = await api("/eval/sandbox/jobs/latest");
+  if (j && (j.status === "queued" || j.status === "running")) { showJob(j); pollJob(j.job_id); }
+}
+
+// ───────── ⑤ 切法比較（長條圖）─────────
+let chartRuns = [];
+function renderChart(runs) {
+  if (runs) chartRuns = runs;
+  const match = $("chart-match").value;
+  const latest = new Map();   // 同一種切法只留最新的一次（runs 已經是新的在前面）
+  for (const r of chartRuns) if (r.sandbox && r.match === match && r.weighted_score != null && !latest.has(r.chunking)) latest.set(r.chunking, r);
+  const rows = [...latest.values()].sort((a, b) => b.weighted_score - a.weighted_score);
+  const box = clear($("chart"));
+  show("chart-best", rows.length > 0);
+  if (!rows.length) {
+    box.append(el("p", { class: "muted", text: "還沒有用「" + (match === "lines" ? "行號" : "標題文字") + "」判斷的沙盒結果。先在 ②-2 跑幾組切法。" }));
+    $("chart-note").textContent = "";
+    return;
+  }
+  rows.forEach((r, i) => {
+    const fill = el("div", { class: "chart-fill" + (i === 0 ? " best" : ""), text: fix(r.weighted_score) });
+    fill.style.width = Math.max(0, Math.min(100, r.weighted_score * 100)) + "%";
+    const [size, overlap] = r.chunking.split("/");
+    const label = el("div", { class: "chart-label" }, document.createTextNode(size + " / " + overlap), el("small", { text: r.chunks + " 段" }));
+    box.append(el("div", { class: "chart-row" }, label, el("div", { class: "chart-track" }, fill),
+      el("div", { class: "chips" },
+        el("span", { class: "chip r", text: "R: " + fix(r.recall_at_top_k, 2) }),
+        el("span", { class: "chip p", text: "P: " + fix(r.precision_at_top_k, 2) }))));
+  });
+  const [size, overlap] = rows[0].chunking.split("/");
+  $("chart-best").textContent = "目前最高：段落大小 " + size + "／重疊 " + overlap + "（Weighted " + fix(rows[0].weighted_score) + "）";
+  const n = rows[0].answerable;
+  let note = n ? "這份題庫有答案的題目 " + n + " 題，Recall 差 1 題 ≈ " + Math.round(100 / n) + " 個百分點。" : "";
+  if (rows.length > 1 && n) {
+    const gap = rows[0].recall_at_top_k - rows[1].recall_at_top_k;
+    if (Math.abs(gap) * n < 1.5) note += "前兩名的 Recall 差不到 2 題，很可能只是題目剛好落在哪裡的差別，下結論前先看看是哪幾題不一樣。";
+  }
+  $("chart-note").textContent = note;
+}
+
 // ───────── 綁定事件（Event → Function）─────────
 $("upload-btn").addEventListener("click", uploadSet);
 $("file").addEventListener("change", () => {   // 選了檔案就用檔名當預設的題庫名稱
@@ -497,6 +703,9 @@ $("f-type").addEventListener("change", renderQuestions);
 $("f-outcome").addEventListener("change", renderQuestions);
 $("csv-btn").addEventListener("click", downloadCsv);
 $("dlg-close").addEventListener("click", () => $("dlg").close());
+$("sbx-btn").addEventListener("click", startSandbox);
+$("sbx-cancel").addEventListener("click", cancelSandbox);
+$("chart-match").addEventListener("change", () => renderChart());
 
 // ───────── 登入與啟動 ─────────
 function showLogin(msg) {
@@ -505,7 +714,7 @@ function showLogin(msg) {
 }
 async function start() {
   show("login", false); show("app", true);
-  try { await loadStatus(); await loadSets(); await loadRuns(); } catch (e) { fail(e); }
+  try { await loadStatus(); await loadSets(); await loadRuns(); await resumeSandbox(); } catch (e) { fail(e); }
 }
 $("login-btn").addEventListener("click", () => {
   token = $("token").value.trim();
@@ -518,6 +727,7 @@ $("logout").addEventListener("click", () => {
   showLogin();
 });
 
+renderPicker();
 if (token) start(); else showLogin();   // ← 整支程式的啟動點
 </script>
 </body>

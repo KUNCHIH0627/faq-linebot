@@ -2,7 +2,8 @@
 
 跑分的計算本身沿用 app/eval_retrieval.py（命令列版也是用它）：
   run()        每一題丟進和機器人完全相同的檢索，記下前 k 名
-  summarize()  算 Recall@k、MRR、門檻掃描
+  summarize()  算 Recall@k、MRR、Precision@top_k、門檻掃描
+「切段沙盒」（換一種切法跑分、不動正式知識庫）在 services/sandbox.py，成績也存成這裡的 eval_run。
 這個檔案只負責「讀寫資料庫」和「整理成網頁要的格式」，不重算一套分數，
 所以網頁版和命令列版用同一份題庫、同樣的設定，數字一定一樣。
 """
@@ -147,19 +148,60 @@ def run_set(db: Session, provider, set_id: int, note: str | None = None) -> Eval
     results = ev.run(db, provider, questions, k=k)
     report = ev.summarize(results, top_k=top_k, k=k)
     elapsed = time.perf_counter() - t0
-    current = min(report.sweep, key=lambda r: abs(r["threshold"] - threshold)) if report.sweep else None
 
     info = vectorstore.info()
-    run = EvalRun(
-        set_id=s.set_id,
-        note=(note or "").strip()[:200] or None,
+    labels = _labels(db, {cid for r in results for cid in r.chunk_ids[:1]})
+    run = save_run(
+        db, s, qrows, results, report,
+        note=note,
         embed_model=config.embed_model_label(),
         embed_dim=config.embed_dim(),
         vector_backend=info.get("backend"),
+        k=k, top_k=top_k, threshold=threshold,
+        documents=_documents_snapshot(db),
+        elapsed=elapsed,
+        top_labels=[(labels.get(r.chunk_ids[0]) if r.chunk_ids else None) for r in results],
+        candidate_extra=[[{"chunk_id": cid} for cid in r.chunk_ids] for r in results],
+        top_chunk_ids=[r.chunk_ids[0] if r.chunk_ids else None for r in results],
+    )
+    logger.info("題庫「%s」跑分完成：%d 題，%.1f 秒", s.name, report.total, elapsed)
+    return run
+
+
+def save_run(
+    db: Session,
+    s: EvalSet,
+    qrows: list[EvalQuestion],
+    results: list,
+    report,
+    *,
+    note: str | None,
+    embed_model: str | None,
+    embed_dim: int | None,
+    vector_backend: str | None,
+    k: int,
+    top_k: int,
+    threshold: float,
+    documents: list[dict],
+    elapsed: float,
+    top_labels: list[str | None],
+    candidate_extra: list[list[dict]],
+    top_chunk_ids: list[int | None],
+) -> EvalRun:
+    """把一次跑分（成績＋當時的設定＋每題結果）存進資料庫。一般跑分和切段沙盒共用。
+
+    candidate_extra：每一題、每一名額外要記的東西（一般跑分記 chunk_id；沙盒沒有正式段落，記段落名稱和行號）。"""
+    current = min(report.sweep, key=lambda r: abs(r["threshold"] - threshold)) if report.sweep else None
+    run = EvalRun(
+        set_id=s.set_id,
+        note=(note or "").strip()[:200] or None,
+        embed_model=embed_model,
+        embed_dim=embed_dim,
+        vector_backend=vector_backend,
         k=k,
         top_k=top_k,
         threshold=threshold,
-        documents=_documents_snapshot(db),
+        documents=documents,
         total=report.total,
         answerable=report.answerable,
         unanswerable=report.unanswerable,
@@ -173,25 +215,23 @@ def run_set(db: Session, provider, set_id: int, note: str | None = None) -> Eval
         sweep=report.sweep,
         elapsed_seconds=round(elapsed, 2),
     )
-    labels = _labels(db, {cid for r in results for cid in r.chunk_ids[:1]})
     run.results = [
         EvalResult(
             question_id=q.question_id,
             first_hit_rank=r.first_hit_rank,
             top_score=round(r.top_score, 4),
-            top_chunk_id=r.chunk_ids[0] if r.chunk_ids else None,
-            top_label=(labels.get(r.chunk_ids[0]) if r.chunk_ids else None) or r.top_section or "（沒有任何段落）",
+            top_chunk_id=top_id,
+            top_label=(label or r.top_section or "（沒有任何段落）")[:300],
             candidates=[
-                {"rank": rank, "score": round(score, 4), "ok": ok, "chunk_id": cid}
-                for (rank, score, ok), cid in zip(r.candidates, r.chunk_ids)
+                {"rank": rank, "score": round(score, 4), "ok": ok, **(extra[i] if i < len(extra) else {})}
+                for i, (rank, score, ok) in enumerate(r.candidates)
             ],
         )
-        for q, r in zip(qrows, results)
+        for q, r, label, extra, top_id in zip(qrows, results, top_labels, candidate_extra, top_chunk_ids)
     ]
     db.add(run)
     db.commit()
     db.refresh(run)
-    logger.info("題庫「%s」跑分完成：%d 題，%.1f 秒", s.name, report.total, elapsed)
     return run
 
 
@@ -216,7 +256,30 @@ def delete_run(db: Session, run_id: int) -> None:
 # ───────────────────────── 整理成網頁要的格式 ─────────────────────────
 
 
+def _precision(r: EvalRun) -> float | None:
+    """Precision@top_k：從存好的每題前 k 名重新算（不另外存欄位，所以以前的跑分也看得到這個數字）。"""
+    items = [res for res in r.results if res.question is not None and res.question.expected]
+    if not items or not r.top_k:
+        return None
+    return sum(sum(1 for c in res.candidates if c.get("ok") and c.get("rank", 99) <= r.top_k) / r.top_k for res in items) / len(items)
+
+
+def is_sandbox(r: EvalRun) -> bool:
+    return (r.vector_backend or "").startswith("sandbox")
+
+
+def chunking_label(documents: list[dict] | None) -> str:
+    """這次跑分的切法，例如「800/200」。各份教材切法不同時寫「混合」。"""
+    params = {(d.get("chunk_params") or {}).get("max_chars", "?") for d in documents or []}
+    overlaps = {(d.get("chunk_params") or {}).get("overlap_chars", "?") for d in documents or []}
+    if len(params) == 1 and len(overlaps) == 1:
+        return f"{next(iter(params))}/{next(iter(overlaps))}"
+    return "混合" if documents else "—"
+
+
 def run_summary(r: EvalRun) -> dict:
+    precision = _precision(r)
+    backend = r.vector_backend or ""
     return {
         "run_id": r.run_id,
         "set_id": r.set_id,
@@ -230,6 +293,12 @@ def run_summary(r: EvalRun) -> dict:
         "total": r.total, "answerable": r.answerable, "unanswerable": r.unanswerable,
         "recall_at_1": r.recall_at_1, "recall_at_top_k": r.recall_at_top_k, "recall_at_k": r.recall_at_k,
         "mrr": r.mrr,
+        "precision_at_top_k": precision,
+        "weighted_score": ev.weighted_score(r.recall_at_top_k, precision),
+        "sandbox": is_sandbox(r),
+        "match": "lines" if backend == "sandbox-lines" else "text",
+        "chunking": chunking_label(r.documents),
+        "chunks": sum(int(d.get("chunks") or 0) for d in r.documents or []),
         "accuracy_at_threshold": r.accuracy_at_threshold,
         "best_threshold": r.best_threshold, "best_accuracy": r.best_accuracy,
         "elapsed_seconds": r.elapsed_seconds,

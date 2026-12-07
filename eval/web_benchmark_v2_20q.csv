@@ -1,0 +1,21 @@
+﻿question,expected,type,week,note
+什麼是好的 Prompt 格式？,一個好 Prompt 的基本格式,概念,W05,web.md L1115-1153；你的題目
+好的 Prompt 為什麼要寫清楚 Event、Function、DOM 和限制？,AI Coding 的第一個關鍵能力|限制修改範圍,為什麼,W05,"web.md L1082-1113, L1227-1245；你的題目"
+有用到 fetch() 都建議加上 try-catch 對不對？,fetch都要寫try-catch|後續應該使用try-catch|最低錯誤處理,口語,W06,"web.md L2190-2217, L2554-2561, L2560-2581, L3517-3547；你的題目"
+用 fetch() 串 API 時，要處理哪些錯誤？,HTTP error; 2. Network error,怎麼做,W06,web.md L2229-2238；改寫自你的題目：教材只說要加 try-catch，沒解釋為什麼
+要怎麼避免 XSS 攻擊？,XSS（Cross-Site Scripting）,怎麼做,W08,"web.md L2725-2754, L2756-2773；你的題目"
+innerHTML 和 textContent 有什麼差別？,innerHTML vs. textContent,比較,W08,web.md L2756-2773；你的題目
+為什麼 .gitignore 要在寫程式之前就先建立？,永遠是專案的第一個檔案,為什麼,W01,web.md L141-180
+為什麼不要整個網頁都用 div 來排版？,為什麼要使用語意化標籤,為什麼,W02,web.md L297-315
+網站用學號網址打開後，CSS 和 JS 都 404 載不到怎麼辦？,CSS / JS / 圖片載入失敗,除錯,W03,web.md L597-623
+網頁的側邊欄加主內容區，要用 Flexbox 還是 Grid？,Page structure (sidebar + main area),比較,W04,web.md L688-689
+按鈕點了沒反應，要怎麼一步一步找出問題？,是 Debugging 的方法,除錯,W05,web.md L1421-1465
+為什麼 Postman 呼叫 API 成功，瀏覽器的 fetch 卻被 CORS 擋下來？,最重要的 CORS 觀念,為什麼,W06,web.md L2348-2359
+API Key 可以直接寫在前端的 JavaScript 裡嗎？,不要把 Secret 放進 Frontend|Frontend 不要藏 Secret|Frontend 不應包含 Secret,口語,"W06,W11,W12","web.md L2302-2324, L3460-3491, L3674-3728；跨週：三週都有講"
+fetch 拿到的資料要顯示在畫面上，怎麼寫才不會被 XSS 攻擊？,innerHTML vs. textContent|安全的寫法,跨週,"W06,W08","web.md L2725-2754, L2756-2773"
+前端已經檢查過輸入了，為什麼後端還要再驗證一次？,前端驗證不等於安全防護,為什麼,W08,web.md L2697-2721
+Session 和 JWT 有什麼不同？,Session vs. JWT,比較,W09,web.md L2894-2922
+CSRF 攻擊是怎麼發生的？,CSRF攻擊流程,概念,W10,web.md L3164-3200
+vibe coding 和 AI coding 的差別是什麼？,,教材沒有,,教材全文沒有 vibe coding
+期末專案的繳交期限是哪一天？,,教材沒有,,W11 講很多期末，但沒有寫日期
+要怎麼用 Docker 部署我的網站？,,教材沒有,,W03 只順帶提到 Docker 這個名字

@@ -5,6 +5,10 @@
   2. POST /eval/sets/{set_id}/runs   {"note": "基準線"}           → 用這份題庫跑一次分，成績和當時的設定一起存起來
   3. GET  /eval/runs?set_id=...                                  → 歷次跑分，拿來比較
   4. GET  /eval/runs/{run_id}                                    → 某一次的每題結果、依題目類型分組的成績
+切段沙盒（換切法跑分，不動正式知識庫，見 services/sandbox.py）：
+  5. POST /eval/sets/{set_id}/sandbox  {"configs":[{"max_chars":800,"overlap_chars":200}], "match":"lines"}
+                                                                 → 在背景依序跑每一組切法，回傳工作編號
+  6. GET  /eval/sandbox/jobs/{job_id}                            → 進度；跑完的每一組都會出現在歷次比較
 
 上傳和知識庫一樣用「檔案內容直接當 request body」，不需要多裝 python-multipart。
 """
@@ -16,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from ..core.database import get_db
 from ..core.security import require_admin
-from ..services import ai, evaluation
+from ..services import ai, evaluation, sandbox
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 admin = Depends(require_admin)
@@ -24,6 +28,18 @@ admin = Depends(require_admin)
 
 class RunRequest(BaseModel):
     note: str | None = Field(None, max_length=200, description="這次改了什麼，例如「chunk max=500」")
+
+
+class ChunkConfig(BaseModel):
+    max_chars: int = Field(..., ge=100, le=5000, description="一段最多幾個字")
+    overlap_chars: int = Field(..., ge=0, le=2500, description="長章節被切開時，相鄰兩段重疊幾個字（要小於段落大小的一半）")
+
+
+class SandboxRequest(BaseModel):
+    configs: list[ChunkConfig] = Field(..., min_length=1, max_length=sandbox.MAX_CONFIGS)
+    match: str = Field("lines", description="lines：用題目 note 裡的行號判斷正確段落；text：用 expected 的文字判斷")
+    min_chars: int | None = Field(None, ge=0, le=5000, description="小於這個字數的段落會和相鄰段合併；不填＝目前設定，但不超過段落大小的 1/4")
+    note: str | None = Field(None, max_length=150)
 
 
 def _http(e: evaluation.EvalError) -> HTTPException:
@@ -90,6 +106,46 @@ async def run_set(set_id: int, data: RunRequest | None = None, db: Session = Dep
     except ai.AIError as e:  # 含向量庫的錯誤（例如向量維度和目前設定不一致）
         raise HTTPException(status_code=502, detail=f"跑分失敗：{e}")
     return evaluation.run_detail(db, run.run_id)
+
+
+# ───────────────────────── 切段沙盒 ─────────────────────────
+
+
+@router.post("/sets/{set_id}/sandbox", status_code=202, dependencies=[admin])
+def start_sandbox(set_id: int, data: SandboxRequest, db: Session = Depends(get_db)):
+    """排好幾組切法，在背景依序跑（正式知識庫不會被改動）。回傳工作編號，之後用 GET /eval/sandbox/jobs/{job_id} 看進度。"""
+    try:
+        job = sandbox.start(
+            db, ai.get_provider(), set_id, [c.model_dump() for c in data.configs],
+            match=data.match, note=data.note, min_chars=data.min_chars,
+        )
+    except evaluation.EvalError as e:
+        raise _http(e)
+    return job.to_json()
+
+
+@router.get("/sandbox/jobs/latest", dependencies=[admin])
+def latest_sandbox_job():
+    """最近一個沙盒工作（網頁重新整理後，用來接回進度）。沒有就回傳 null。"""
+    job = sandbox.latest_job()
+    return job.to_json() if job else None
+
+
+@router.get("/sandbox/jobs/{job_id}", dependencies=[admin])
+def get_sandbox_job(job_id: int):
+    try:
+        return sandbox.get_job(job_id).to_json()
+    except evaluation.EvalError as e:
+        raise _http(e)
+
+
+@router.post("/sandbox/jobs/{job_id}/cancel", dependencies=[admin])
+def cancel_sandbox_job(job_id: int):
+    """取消：目前這一批向量算完就停，已經跑完的組別成績會保留。"""
+    try:
+        return sandbox.cancel_job(job_id).to_json()
+    except evaluation.EvalError as e:
+        raise _http(e)
 
 
 @router.get("/runs", dependencies=[admin])

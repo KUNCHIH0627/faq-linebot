@@ -21,6 +21,9 @@
 量的東西：
   Recall@k   正確章節有沒有出現在前 k 名。@10 比 @3 高很多，才值得加 cross-encoder 重排；差不多就不需要
   MRR        正確章節排第幾名的倒數平均，越接近 1 越好
+  Precision@top_k  交給 LLM 的前 top_k 段裡，正確段落佔幾成（Recall 問「有沒有找到」，Precision 問「找到的乾不乾淨」）
+  Weighted Score   0.6 × Recall@top_k + 0.4 × Precision@top_k：比較不同切段方式時用來排名的總分
+                   （只看 Recall，切越大段一定越容易「剛好包到答案」，所以要同時看 Precision）
   門檻掃描   門檻設多少時：答對幾題、答錯章節幾題、該答卻說找不到幾題、該說不知道卻硬答幾題；並建議一個門檻
 這是用「目前的教材與目前的 Gemini 向量」量的，換了教材、切段設定或 embedding 模型之後要重量。
 """
@@ -37,6 +40,16 @@ from .models.knowledge import Chunk
 from .services import ai, knowledge, vectorstore
 
 BATCH = 50  # Gemini 一次最多算 50 筆
+
+# Weighted Score 的權重：Recall 比較重要（沒找到正確段落，LLM 怎樣都答不好），Precision 次之（雜訊會干擾 LLM）
+W_RECALL = 0.6
+W_PRECISION = 0.4
+
+
+def weighted_score(recall: float | None, precision: float | None) -> float | None:
+    if recall is None or precision is None:
+        return None
+    return W_RECALL * recall + W_PRECISION * precision
 
 
 @dataclass
@@ -71,6 +84,7 @@ class Report:
     unanswerable: int
     recall: dict[int, float | None]  # k → 答得出來的題目裡，前 k 名有正確章節的比例
     mrr: float | None
+    precision: float | None  # Precision@top_k：答得出來的題目裡，交給 LLM 的前 top_k 段平均有幾成是正確段落
     sweep: list[dict]  # 每個門檻的統計
     best_threshold: float | None
     best_accuracy: float | None
@@ -112,10 +126,15 @@ def load_questions(path: str) -> list[Question]:
         return parse_questions(f.read())
 
 
-def _is_expected(chunk: Chunk, expected: list[str]) -> bool:
-    path = " › ".join(chunk.heading_path or []).lower()
-    body = (chunk.text or "").lower()
+def matches_expected(heading_path, text: str | None, expected: list[str]) -> bool:
+    """標題路徑或內容裡出現 expected 的任何一段文字（大小寫不拘），這一段就算「正確段落」。"""
+    path = " › ".join(heading_path or []).lower()
+    body = (text or "").lower()
     return any(e.lower() in path or e.lower() in body for e in expected)
+
+
+def _is_expected(chunk: Chunk, expected: list[str]) -> bool:
+    return matches_expected(chunk.heading_path, chunk.text, expected)
 
 
 def run(db, provider, questions: list[Question], k: int = 10) -> list[Result]:
@@ -158,6 +177,11 @@ def summarize(results: list[Result], top_k: int = 3, k: int = 10) -> Report:
         if answerable
         else None
     )
+    precision = (
+        sum(sum(1 for rank, _, ok in r.candidates if ok and rank <= top_k) / top_k for r in answerable) / len(answerable)
+        if answerable
+        else None
+    )
 
     sweep = []
     for i in range(0, 101):
@@ -185,7 +209,7 @@ def summarize(results: list[Result], top_k: int = 3, k: int = 10) -> Report:
     ties = [s["threshold"] for s in sweep if s["accuracy"] == best_acc]
     return Report(
         total=len(results), answerable=len(answerable), unanswerable=len(unanswerable), recall=recall, mrr=mrr,
-        sweep=sweep, best_threshold=statistics.median_low(ties) if ties else None, best_accuracy=best_acc,
+        precision=precision, sweep=sweep, best_threshold=statistics.median_low(ties) if ties else None, best_accuracy=best_acc,
     )
 
 
@@ -208,6 +232,9 @@ def format_report(results: list[Result], report: Report, top_k: int, k: int, cur
     for n, v in report.recall.items():
         lines.append(f"  Recall@{n:<3} {_pct(v)}")
     lines.append(f"  MRR        {'—' if report.mrr is None else f'{report.mrr:.3f}'}")
+    lines.append(f"  Precision@{top_k} {'—' if report.precision is None else f'{report.precision:.3f}'}")
+    ws = weighted_score(report.recall.get(top_k), report.precision)
+    lines.append(f"  Weighted Score（{W_RECALL}×Recall@{top_k} + {W_PRECISION}×Precision@{top_k}） {'—' if ws is None else f'{ws:.3f}'}")
     r_top, r_k = report.recall.get(top_k), report.recall.get(k)
     if r_top is not None and r_k is not None:
         gap = r_k - r_top
