@@ -126,30 +126,16 @@
 <main>
   <div id="login" class="card hidden">
     <h2>請輸入管理 token</h2>
-    <p class="muted" id="login-msg">就是 .env 裡的 ADMIN_TOKEN。</p>
+    <p class="muted" id="login-msg"></p>
     <input type="password" id="token" autocomplete="current-password" placeholder="ADMIN_TOKEN">
     <div class="row" style="margin-top:12px"><button class="btn" id="login-btn" type="button">登入</button></div>
   </div>
 
   <div id="app" class="hidden">
-    <div class="card">
-      <h2>這個頁面在做什麼</h2>
-      <div class="flow">
-        <span class="step">① 上傳題庫 CSV</span><span class="arrow">→</span>
-        <span class="step">② 每一題都走和機器人一樣的檢索</span><span class="arrow">→</span>
-        <span class="step">③ 看正確段落排第幾名</span><span class="arrow">→</span>
-        <span class="step">④ 算出 Recall、MRR、Precision、最好的門檻</span><span class="arrow">→</span>
-        <span class="step">⑤ 改設定後再跑一次，和之前比較</span>
-      </div>
-      <p class="muted">同一份題庫建好後不要再改題目（要改就用新名稱另存，例如 _v2），不同次的分數才能互相比較。
-        每次跑分都會把當時的向量模型、門檻、每份教材的切段參數一起存下來。</p>
-    </div>
 
     <!-- ① 題庫 -->
     <div class="card">
       <h2>① 題庫</h2>
-      <p class="muted">CSV 欄位：<b>question</b>、<b>expected</b>（必填；教材沒有答案的題目 expected 留空），
-        <b>type</b>、<b>week</b>、<b>note</b>（選填，type 會用來分組統計）。</p>
       <div class="grid2">
         <div><label for="file">CSV 檔案</label><input type="file" id="file" accept=".csv,text/csv"></div>
         <div><label for="set-name">題庫名稱</label><input type="text" id="set-name" maxlength="100" placeholder="例如 web_benchmark_v1"></div>
@@ -178,15 +164,6 @@
     <!-- ②-2 切段沙盒 -->
     <div class="card">
       <h2>②-2 切段實驗（沙盒）</h2>
-      <p class="muted">用不同的「段落大小／重疊」把教材<b>另外切一份</b>、算向量，再用上面選的題庫跑分。
-        <b>正式知識庫完全不會被改動</b>，LINE 照常運作。每一組跑完都會出現在下面的「歷次比較」和「⑤ 切法比較」。</p>
-      <div class="flow">
-        <span class="step">教材原文</span><span class="arrow">→</span>
-        <span class="step">用這組參數重新切段</span><span class="arrow">→</span>
-        <span class="step">每段算向量</span><span class="arrow">→</span>
-        <span class="step">每題找最像的前 10 段</span><span class="arrow">→</span>
-        <span class="step">Recall、Precision、Weighted Score</span>
-      </div>
       <label>要比較哪些切法（段落大小／重疊字數）</label>
       <div class="scroll">
         <table class="pick">
@@ -194,18 +171,14 @@
           <tbody id="pick-body"></tbody>
         </table>
       </div>
-      <p class="muted">重疊只用在「一個章節太長、被切成好幾段」的時候，相鄰兩段會重複這麼多字，避免答案剛好被切斷；重疊必須小於段落大小的一半。
-        小於 <span id="min-chars">200</span> 字的短段落會和相鄰段合併（目前的設定，但不超過段落大小的 1/4）。</p>
-      <div class="grid2">
+      <div class="grid2" style="margin-top:12px">
         <div>
           <label>怎麼判斷「找到的是正確段落」</label>
-          <label class="inline"><input type="radio" name="match" value="lines" checked> 行號（建議）：題目 note 要寫答案的行號，例如 web.md L1115-1153</label>
-          <label class="inline" style="margin-top:6px"><input type="radio" name="match" value="text"> 標題文字：和一般跑分一樣，看 expected</label>
+          <label class="inline"><input type="radio" name="match" value="lines" checked> 行號</label>
+          <label class="inline" style="margin-top:6px"><input type="radio" name="match" value="text"> 標題文字</label>
         </div>
         <div><label for="sbx-note">備註（選填）</label><input type="text" id="sbx-note" maxlength="150" placeholder="例如：題庫 v2 第一次比較"></div>
       </div>
-      <p class="muted">為什麼建議用行號：切得很小時，expected 那段文字可能剛好被切成兩半，明明找對了卻判成找錯，小段落會被不公平地扣分。
-        原文的行號不管怎麼切都不會變。</p>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="sbx-btn" type="button">開始沙盒實驗</button>
         <button class="btn danger hidden" id="sbx-cancel" type="button">取消</button>
@@ -216,8 +189,6 @@
         <div class="progress"><div id="sbx-bar"></div></div>
         <p class="muted" id="sbx-sub" style="margin:4px 0 0"></p>
       </div>
-      <p class="muted">每一組都要把整份教材重新算一次向量，段落越小、段數越多就越久，可能要等幾分鐘。可以先離開這頁，回來會接著顯示進度。
-        比較切法時，<b>目前的切法（例如 800／200）也要用沙盒跑一次</b>當基準線，大家在同樣的條件下比。</p>
     </div>
 
     <!-- ③ 結果 -->
@@ -230,7 +201,6 @@
       <div class="stats" id="result-stats"></div>
 
       <h2>依題目類型</h2>
-      <p class="muted">看看哪一類題目特別弱，例如口語的說法是不是比較常找不到。</p>
       <div class="scroll">
         <table>
           <thead><tr><th>類型</th><th class="num">題數</th><th class="num">Recall@1</th><th class="num" id="th-type-topk">Recall@3</th><th class="num">準確率（目前門檻）</th></tr></thead>
@@ -254,12 +224,8 @@
           <tbody id="questions"></tbody>
         </table>
       </div>
-      <p class="muted">結果的意思（用跑分當時的門檻判斷）：
-        <b>答對</b>＝第 1 名過門檻，而且正確段落在交給 LLM 的前幾段裡；<b>答錯章節</b>＝過門檻但正確段落沒被選進去；
-        <b>漏答</b>＝教材有答案，但分數沒過門檻；<b>硬答</b>＝教材沒有答案，分數卻過了門檻；<b>正確拒答</b>＝教材沒有答案，分數也沒過門檻。</p>
 
       <h2 style="margin-top:16px">門檻掃描</h2>
-      <p class="muted">門檻設在多少時，各種結果有幾題。藍底那一列是跑分當時的門檻。</p>
       <div class="scroll tall">
         <table>
           <thead><tr><th class="num">門檻</th><th class="num">答對</th><th class="num">答錯章節</th><th class="num">漏答</th><th class="num">硬答</th><th class="num">正確拒答</th><th class="num">準確率</th></tr></thead>
@@ -271,9 +237,6 @@
     <!-- ④ 歷次比較 -->
     <div class="card">
       <h2>④ 歷次比較</h2>
-      <p class="muted">只列出上面選的那份題庫。每一欄最好的數字會用綠色標出來，點「看」可以打開那一次的完整結果。
-        切法欄有「沙盒」標記的是沙盒跑出來的（教材另外切、精確比對），和一般跑分的條件不同，比較時不要混在一起看。
-        Weighted ＝ 0.6 × Recall@3 ＋ 0.4 × Precision@3。</p>
       <div class="scroll">
         <table class="wide">
           <thead><tr><th class="num">#</th><th>時間</th><th>備註</th><th>切法</th><th>向量模型</th><th class="num">門檻</th>
@@ -288,8 +251,6 @@
     <!-- ⑤ 切法比較 -->
     <div class="card">
       <h2>⑤ 切法比較（依 Weighted Score 排序）</h2>
-      <p class="muted">只比較沙盒跑出來的結果。同一種切法跑過好幾次時，只顯示最新的一次。
-        R＝Recall@3（交給 LLM 的段落裡有沒有正確段落），P＝Precision@3（交給 LLM 的段落有幾成是正確的），長條的長度是 0～1 的分數。</p>
       <label class="inline">判斷方式 <select id="chart-match" style="width:auto">
         <option value="lines">行號</option><option value="text">標題文字</option></select></label>
       <div id="chart" style="margin-top:8px"></div>
@@ -359,7 +320,6 @@ async function loadStatus() {
   const s = await api("/knowledge/status");
   $("b-model").textContent = "向量模型：" + s.embed_model;
   $("b-threshold").textContent = "目前門檻：" + s.thresholds.answer;
-  if (s.chunk_params) $("min-chars").textContent = String(s.chunk_params.min_chars);
 }
 
 // ───────── ① 題庫 ─────────
@@ -710,7 +670,7 @@ $("chart-match").addEventListener("change", () => renderChart());
 // ───────── 登入與啟動 ─────────
 function showLogin(msg) {
   show("login", true); show("app", false);
-  $("login-msg").textContent = msg || "就是 .env 裡的 ADMIN_TOKEN。";
+  $("login-msg").textContent = msg || "";
 }
 async function start() {
   show("login", false); show("app", true);
